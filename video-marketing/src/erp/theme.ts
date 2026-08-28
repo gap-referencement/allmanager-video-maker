@@ -84,7 +84,7 @@ export const ERP = {
     lane: '#dcdde3',
     /** L'en-tête du jour courant : `info.light` du thème (HEADER_TODAY_BACKGROUND du scheduler). */
     todayHeader: '#f0f6ff',
-    /** Les palettes par type d'intervention — `clients/apps/erp/src/features/planning/colors.ts`, PALETTE_BY_EVENT_TYPE. */
+    /** Les palettes par type d'intervention — `erp-source/clients/apps/erp/src/features/planning/colors.ts`, PALETTE_BY_EVENT_TYPE. */
     installation: {bg: '#FFE7A1', accent: '#756500', border: '#FAD66B'},
     afterSales: {bg: '#FCC9DC', accent: '#760B44', border: '#F5A4C2'},
     measurement: {bg: '#E1EFD3', accent: '#4E5F1A', border: '#627721'},
@@ -148,7 +148,7 @@ export const ERP = {
 } as const;
 
 /**
- * L'application mobile des techniciens (`clients/apps/technician-portal`), telle
+ * L'application mobile des techniciens (`erp-source/clients/apps/technician-portal`), telle
  * qu'elle existe. Elle prend le thème MUI de l'ERP (`App.tsx` : `lightTheme` de
  * `@all-manager/ui`) — mêmes primary, secondary, fonds, texte, séparateurs — et pose
  * ses propres surfaces : en-tête blanc bordé (`AppHeader.tsx`, titre h3 en
@@ -208,7 +208,7 @@ export const MOBILE = {
 } as const;
 
 /**
- * L'espace client (`clients/apps/customer-portal`), tel qu'il existe : le thème MUI
+ * L'espace client (`erp-source/clients/apps/customer-portal`), tel qu'il existe : le thème MUI
  * commun de `@all-manager/ui` — le menuisier peut y poser ses propres primary et
  * secondary (`features/theme/buildPortalTheme.ts`), on montre les couleurs par
  * défaut — et les pastilles d'état de `src/theme/statusColors.ts` (fond / texte).
