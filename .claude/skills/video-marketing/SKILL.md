@@ -8,7 +8,7 @@ description: Créer ou reprendre une vidéo MARKETING All Manager (promotionnell
 Runbook d'une vidéo **marketing** All Manager : une vidéo promotionnelle en motion
 design, **sans son**, dans la charte du site. Le socle est `video-marketing/` à la
 racine du studio — **jamais un nouveau projet Remotion**, et jamais le socle des démos
-(`video-demo/`, skill `/remotion-demo`) qui, lui, montre une fonctionnalité avec
+(`video-demo/`, skill `/video-demo`) qui, lui, montre une fonctionnalité avec
 musique et encarts.
 
 Un sujet peut arriver en argument (`/video-marketing les nouveautés 2026`) ou dans la

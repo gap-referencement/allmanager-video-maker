@@ -3,7 +3,7 @@
 Une page locale, une par vidéo, où l'utilisateur **répond au brief, dépose ses
 médias, relit les brouillons, commente et valide** — et d'où Claude Code reçoit
 chaque demande dans la conversation ouverte par `/video-marketing` ou
-`/remotion-demo`. Node ≥ 20 et rien d'autre à l'exécution, un seul serveur pour toutes
+`/video-demo`. Node ≥ 20 et rien d'autre à l'exécution, un seul serveur pour toutes
 les vidéos.
 
 Trois binaires sont utilisés s'ils sont là, et seulement dégradent la page s'ils manquent :

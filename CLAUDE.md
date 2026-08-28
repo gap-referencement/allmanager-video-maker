@@ -5,7 +5,7 @@ pas partie de l'ERP et n'en modifie jamais le code.
 
 | Dossier            | Ce que c'est                                    | Comment on l'utilise         |
 | ------------------ | ----------------------------------------------- | ---------------------------- |
-| `video-demo/`      | socle des démos produit (musique, encarts)      | skill `/remotion-demo`       |
+| `video-demo/`      | socle des démos produit (musique, encarts)      | skill `/video-demo`          |
 | `video-marketing/` | socle des vidéos promo (sans son, charte site)  | skill `/video-marketing`     |
 | `video-tracker/`   | la page où l'utilisateur brief, relit, valide   | `node video-tracker/cli.mjs` |
 | `tools/`           | l'accès en lecture seule au code de l'ERP       | `npm run erp:sync`           |

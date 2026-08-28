@@ -115,4 +115,4 @@ Conséquence assumée : **une vidéo n'est sauvegardée nulle part**. Ce qui doi
 `demo/…` — pas des `.bak`.
 
 Le mode d'emploi complet (références, reconstitution des écrans, document PDF, montage,
-pièges de rendu) est dans le skill `/remotion-demo` — `.claude/skills/remotion-demo/SKILL.md`.
+pièges de rendu) est dans le skill `/video-demo` — `.claude/skills/video-demo/SKILL.md`.

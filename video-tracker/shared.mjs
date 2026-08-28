@@ -1,6 +1,6 @@
 /** Les deux socles, et ce qui les distingue pour le suivi. */
 export const KINDS = {
-  demo: {dir: 'video-demo', label: 'Vidéo démo', command: '/remotion-demo', unit: 'scène'},
+  demo: {dir: 'video-demo', label: 'Vidéo démo', command: '/video-demo', unit: 'scène'},
   marketing: {dir: 'video-marketing', label: 'Vidéo marketing', command: '/video-marketing', unit: 'chapitre'},
 };
 

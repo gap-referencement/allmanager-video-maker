@@ -1,6 +1,6 @@
 ---
-name: remotion-demo
-description: Créer une vidéo démo All Manager (fonctionnalité, changelog, tutoriel) en MOTION DESIGN dans le socle Remotion partagé `video-demo/` du studio vidéo All Manager (dépôt `allmanager-video-maker`) — tous les écrans sont reconstitués en React à partir de références (captures d'écran, vidéo, code du front, document PDF réel) ; jamais une capture montée. Couvre ce qu'on demande à l'utilisateur (captures, PDF, commande de référence, données), l'exploitation des références, la reconstitution des écrans et des gestes (événements, curseur, document rasterisé), la charte du brand kit All Manager (v2.3) pour l'habillage, la grammaire de montage (scènes, lire-puis-regarder, caméra, encarts, spotlights, lint) et le rendu. À utiliser dès que l'utilisateur dit "nouvelle vidéo démo", "vidéo démo de mon app / de mon site", "démo produit en vidéo", "motion design", "recrée les écrans", "projet Remotion", "create-video", ou "/remotion-demo".
+name: video-demo
+description: Créer une vidéo démo All Manager (fonctionnalité, changelog, tutoriel) en MOTION DESIGN dans le socle Remotion partagé `video-demo/` du studio vidéo All Manager (dépôt `allmanager-video-maker`) — tous les écrans sont reconstitués en React à partir de références (captures d'écran, vidéo, code du front, document PDF réel) ; jamais une capture montée. Couvre ce qu'on demande à l'utilisateur (captures, PDF, commande de référence, données), l'exploitation des références, la reconstitution des écrans et des gestes (événements, curseur, document rasterisé), la charte du brand kit All Manager (v2.3) pour l'habillage, la grammaire de montage (scènes, lire-puis-regarder, caméra, encarts, spotlights, lint) et le rendu. À utiliser dès que l'utilisateur dit "nouvelle vidéo démo", "vidéo démo de mon app / de mon site", "démo produit en vidéo", "motion design", "recrée les écrans", "projet Remotion", "create-video", "/video-demo", ou son ancien nom "/remotion-demo".
 ---
 
 # Skill : vidéo démo All Manager (Remotion, motion design)
@@ -238,7 +238,7 @@ Quatre conséquences à garder en tête :
   `git clean -fdx` efface `videos/` en entier. Si l'historique d'une vidéo a de la
   valeur, on la versionne sur une branche `demo/…` — jamais des `.bak` dans le dossier.
 - **Ne jamais faire un `git add -f`** sur un dossier vidéo.
-- **Le dossier de la vidéo, et rien d'autre.** Pendant `/remotion-demo`, on n'écrit que
+- **Le dossier de la vidéo, et rien d'autre.** Pendant `/video-demo`, on n'écrit que
   dans ce que `npm run new` a créé : `videos/<slug>/` et `public/<slug>/`. **Aucun
   fichier suivi par git n'est modifié** — ni `src/`, ni `template/`, ni `scripts/`, ni
   `public/brand/`, ni `package.json`, ni le miroir du code de l'ERP (`erp-source/`,

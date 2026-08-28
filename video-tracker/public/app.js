@@ -67,7 +67,7 @@ const home = async (only) => {
       el('nav', {class: 'switch tabs'}, TABS.map((t) => el('a', {class: t.kind === only ? 'on' : '', href: t.href, text: t.label}))))),
     el('main', {class: 'wrap'},
       el('section', {class: 'card'}, el('h2', {text: 'Sur quelle vidéo voulez-vous travailler ?'}), list),
-      el('div', {class: 'how'}, 'Pour lancer une nouvelle vidéo, demandez-la à Claude Code : ', el('code', {text: '/video-marketing'}), ' pour une vidéo promotionnelle, ', el('code', {text: '/remotion-demo'}), ' pour une démo produit. Il vous renvoie le lien de sa page.'))
+      el('div', {class: 'how'}, 'Pour lancer une nouvelle vidéo, demandez-la à Claude Code : ', el('code', {text: '/video-marketing'}), ' pour une vidéo promotionnelle, ', el('code', {text: '/video-demo'}), ' pour une démo produit. Il vous renvoie le lien de sa page.'))
   );
 
   const paintList = async () => {
