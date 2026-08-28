@@ -1,0 +1,19 @@
+# Les scripts sont lus par bash — y compris sous Windows, via le bash de Git for
+# Windows. Un checkout en CRLF les casse dès le shebang (`$'\r': command not found`),
+# quelle que soit la configuration git de la machine.
+*.sh text eol=lf
+
+# Même raison pour ce que Node et Remotion exécutent ou analysent.
+*.mjs text eol=lf
+*.js text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# Jamais touchés : polices, images, musiques.
+*.ttf binary
+*.png binary
+*.jpg binary
+*.mp3 binary
+*.mp4 binary

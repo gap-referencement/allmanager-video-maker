@@ -10,6 +10,8 @@ pas partie de l'ERP et n'en modifie jamais le code.
 | `video-tracker/`   | la page où l'utilisateur brief, relit, valide   | `node video-tracker/cli.mjs` |
 | `tools/`           | l'accès en lecture seule au code de l'ERP       | `npm run erp:sync`           |
 
+Une machine neuve — Windows ou Mac — s'installe avec le skill `/installation`.
+
 Le runbook complet d'une vidéo est dans son skill — le lire **avant** de
 toucher à quoi que ce soit. Les trois règles qui ne se négocient pas :
 

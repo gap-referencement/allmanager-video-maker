@@ -19,11 +19,19 @@ Le rendu livré se copie hors du dépôt : rien ici ne sauvegarde une vidéo.
 
 ## Démarrer
 
+**Sur une machine neuve, Windows ou Mac** : lancer Claude Code depuis ce dossier et lui
+dire `/installation` — il pose une seule question (Windows ou Mac ?) et fait le reste,
+en vérifiant chaque étape. Le résumé, pour qui préfère à la main :
+
 ```bash
 npm run erp:sync                      # le code de l'ERP en lecture seule dans erp-source/
-cd video-marketing && npm install     # idem dans video-demo/ et video-tracker/
+cd video-marketing && npm install     # idem dans video-demo/
 node video-tracker/cli.mjs start marketing   # ouvre le suivi et imprime le lien à donner
 ```
+
+Il faut Node ≥ 20 et ffmpeg (`npm run qa` le réclame avant toute livraison) ; `yt-dlp`
+est facultatif. Le détail, les chemins Windows et les pièges connus sont dans le skill
+`/installation`.
 
 Une vidéo se demande et se relit depuis la page du suivi (`http://localhost:4800`) —
 c'est elle qui porte le brief, les médias, les brouillons et les commentaires. Voir

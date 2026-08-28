@@ -102,9 +102,19 @@ const ensureServer = async () => {
   die(`le serveur ne répond pas sur ${L.BASE_URL} — voir video-tracker/.run/server.log`);
 };
 
+/**
+ * Windows n'a pas d'exécutable `start` : c'est une commande interne de cmd, et le
+ * premier argument entre guillemets y est lu comme le TITRE de la fenêtre — d'où le
+ * `''` avant l'URL.
+ */
 const openBrowser = (url) => {
-  const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
-  const child = spawn(opener, [url], {stdio: 'ignore', detached: true});
+  const [opener, args] =
+    process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', url]]
+        : ['xdg-open', [url]];
+  const child = spawn(opener, args, {stdio: 'ignore', detached: true});
   child.on('error', () => console.error(`(ouvrez ${url} dans le navigateur)`));
   child.unref();
 };
@@ -632,10 +642,13 @@ const probe = (file) => {
   }
 };
 
+/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
+const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
 const runRender = (socle, args, logFile, onProgress) =>
   new Promise((resolve) => {
     const log = fs.createWriteStream(logFile);
-    const child = spawn('npm', args, {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
+    const child = spawn(NPM, args, {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
     let last = 0;
     const parse = (text) => {
       let m;
