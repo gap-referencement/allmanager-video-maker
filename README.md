@@ -40,36 +40,32 @@ c'est elle qui porte le brief, les médias, les brouillons et les commentaires. 
 ## L'accès au code de l'ERP
 
 Les écrans sont reconstitués d'après les composants du front (libellés exacts, couleurs,
-structure). Le studio récupère ce code via l'**App GitHub `allmanager-video-maker`**
-(propriétaire `@gap-referencement`, App ID `4750478`), installée sur
-`gap-referencement/erp` avec la seule permission **Contents: read-only**.
+structure). Le studio lit ce code dans `erp-source/`, un miroir **en lecture seule** de
+`gap-referencement/erp` qu'il ne modifie jamais et que git ignore.
 
 ```bash
-npm run erp:sync      # clone/fetch erp-source/ sur origin/main (clients/apps, clients/packages, api/src)
+npm run erp:login     # demande un jeton, le vérifie, l'enregistre dans .env
+npm run erp:sync      # clone/fetch erp-source/ sur origin/main
 npm run erp:status    # ce que contient le miroir, et de quand il date
 ```
 
-Aucun jeton n'est écrit sur le disque : un JWT est signé avec la clé privée de l'App,
-échangé contre un jeton d'installation d'une heure, restreint au dépôt et à la lecture,
-et passé à git dans un en-tête le temps de la commande.
+**Le jeton, c'est ce qu'on distribue.** Un *fine-grained token* GitHub sur le seul dépôt
+`gap-referencement/erp`, permission **Contents: Read-only**, avec une expiration : il se
+révoque personne par personne, il ne donne que la lecture, et il tient sur une ligne.
+`erp:login` refuse de l'enregistrer tant que GitHub ne confirme pas qu'il ouvre bien le
+dépôt — une faute de copie se voit tout de suite, pas trois étapes plus loin.
 
-**Sur une machine neuve** — une seule chose à faire :
+**L'App GitHub reste le socle des machines durables** (poste de référence, CI) :
+`allmanager-video-maker`, owner `@gap-referencement`, App ID `4750478`, installée sur
+`gap-referencement/erp` en `contents:read`. Sa clé privée se dépose dans
+`~/.config/allmanager-video-maker/erp-app.pem` ; le studio signe un JWT avec, l'échange
+contre un jeton d'installation d'une heure, et le passe à git dans un en-tête. **Cette
+clé ne se distribue pas** : qui l'a peut fabriquer des jetons à volonté.
 
-1. github.com → Settings → Developer settings → GitHub Apps → `allmanager-video-maker`
-   → **Generate a private key** (un `.pem` se télécharge).
-2. Le déposer ici :
-   ```bash
-   mkdir -p ~/.config/allmanager-video-maker
-   mv ~/Downloads/allmanager-video-maker.*.private-key.pem ~/.config/allmanager-video-maker/erp-app.pem
-   chmod 600 ~/.config/allmanager-video-maker/erp-app.pem
-   ```
-
-Tout le reste a un défaut ; `.env.example` liste ce qui se surcharge (`ERP_REPO`,
-`ERP_BRANCH`, `ERP_APP_ID`, `ERP_APP_PRIVATE_KEY`, `ERP_GITHUB_TOKEN`). Sans clé,
-`npm run erp:sync -- --from-local` dépanne depuis un clone local de l'ERP.
-
-`erp-source/` est **en lecture seule** : on y lit, on n'y écrit jamais, aucun rendu n'en
-dépend, et git l'ignore.
+Dans les deux cas, rien n'entre dans `.git/config` et aucun jeton d'installation n'est
+écrit sur le disque. Sans aucun accès, `npm run erp:sync -- --from-local` dépanne depuis
+un clone local de l'ERP, et le studio fonctionne quand même : les écrans sont alors
+reconstitués d'après les captures fournies.
 
 ## Ce que git ne voit pas
 

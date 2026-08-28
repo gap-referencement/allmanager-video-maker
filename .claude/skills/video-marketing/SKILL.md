@@ -31,7 +31,7 @@ npm run erp:sync   # erp-source/ = le code de l'ERP en lecture seule, remis sur 
   miroir en retard, ce sont des libellés, des couleurs et des écrans périmés dans la vidéo.
 - **`erp-source/` ne se modifie jamais** : on y lit, rien d'autre. Il est ignoré par git
   et aucun rendu n'en dépend.
-- La commande échoue (clé privée de l'App GitHub absente, réseau) → le dire à
+- La commande échoue (aucun accès enregistré — `npm run erp:login` — ou réseau) → le dire à
   l'utilisateur plutôt que de reconstituer un écran de mémoire ; `npm run erp:sync --
   --from-local` dépanne depuis un clone local de l'ERP, s'il y en a un.
 

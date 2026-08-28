@@ -8,9 +8,10 @@
  * avec la seule permission « Contents: read-only ». Aucun jeton ne touche le disque —
  * il est fabriqué à chaque commande et passé à git dans un en-tête.
  *
+ *   node tools/erp-source.mjs login     enregistrer un jeton de lecture, après l'avoir vérifié
  *   node tools/erp-source.mjs sync      le miroir existe et pointe sur origin/main
  *   node tools/erp-source.mjs status    ce que le miroir contient, et de quand il date
- *   node tools/erp-source.mjs token     un jeton d'installation (1 h), pour dépanner
+ *   node tools/erp-source.mjs token     le jeton utilisé pour parler à GitHub, pour dépanner
  *
  * `sync --from-local` clone depuis un checkout local de l'ERP : le dépannage quand la
  * clé privée de l'App n'est pas encore sur la machine.
@@ -20,10 +21,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
 import {fileURLToPath} from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CHECKOUT = path.join(ROOT, 'erp-source');
+export const ENV_FILE = path.join(ROOT, '.env');
 
 /** Ce que le miroir sort du dépôt : le front (les écrans qu'on reconstitue), ses paquets partagés, le domaine. */
 const SPARSE_PATHS = ['clients/apps', 'clients/packages', 'api/src'];
@@ -103,11 +106,15 @@ export const installationToken = async () => {
   if (!cfg.keyPath) {
     throw new Error(
       [
-        "La clé privée de l'App GitHub est introuvable. Sur github.com → Settings → Developer settings →",
-        `GitHub Apps → l'App ${cfg.appId} → « Generate a private key », puis déposer le .pem ici :`,
-        `  ${KEY_CANDIDATES[0]}`,
-        'Ou bien : ERP_APP_PRIVATE_KEY=/chemin/vers/la-cle.pem, ou ERP_GITHUB_TOKEN=<jeton>.',
-        'En dépannage, sans clé : node tools/erp-source.mjs sync --from-local',
+        "Aucun accès au code de l'ERP n'est enregistré sur cette machine.",
+        '',
+        '  node tools/erp-source.mjs login',
+        '',
+        "demande un jeton de lecture, le vérifie et l'enregistre. Le jeton se crée sur",
+        `github.com → Settings → Developer settings → Fine-grained tokens : dépôt ${cfg.repo},`,
+        'permission « Contents: Read-only », et rien d\'autre.',
+        "Une machine qui porte l'App GitHub peut aussi passer par sa clé privée",
+        `(${KEY_CANDIDATES[0]}, ou ERP_APP_PRIVATE_KEY).`,
       ].join('\n'),
     );
   }
@@ -119,6 +126,68 @@ export const installationToken = async () => {
     body: {repositories: [cfg.repo.split('/')[1]], permissions: {contents: 'read'}},
   });
   return granted.token;
+};
+
+/** Une saisie sans écho : un jeton collé ne doit pas rester à l'écran ni dans l'historique. */
+const askSecret = (question) =>
+  new Promise((resolve) => {
+    const rl = readline.createInterface({input: process.stdin, output: process.stdout, terminal: true});
+    let shown = false;
+    rl._writeToOutput = (text) => {
+      if (!shown) {
+        rl.output.write(text);
+        shown = true;
+      }
+    };
+    rl.question(question, (answer) => {
+      rl.output.write('\n');
+      rl.close();
+      resolve(answer.trim());
+    });
+  });
+
+/**
+ * Ce que le jeton ouvre vraiment. Sans cet appel, une faute de copie ne se verrait qu'au
+ * clone ; et l'erreur brute de GitHub est un bloc JSON qu'on ne montre à personne.
+ */
+const checkToken = async (token) => {
+  const cfg = config();
+  let repo;
+  try {
+    repo = await api(`https://api.github.com/repos/${cfg.repo}`, {auth: token});
+  } catch (error) {
+    const status = /→ (\d{3})/.exec(String(error.message))?.[1];
+    if (status === '401')
+      throw new Error("Ce jeton n'est pas reconnu par GitHub : il est expiré, révoqué, ou incomplètement collé.");
+    if (status === '403' || status === '404')
+      throw new Error(
+        `Ce jeton est valide mais n'ouvre pas ${cfg.repo}. Il lui faut ce dépôt, en « Contents: Read-only ».`,
+      );
+    throw error;
+  }
+  if (!repo?.permissions?.pull) throw new Error(`Ce jeton atteint ${cfg.repo} sans pouvoir le lire.`);
+  return repo.full_name;
+};
+
+/** Le jeton vit dans .env, que git ignore, lisible par son seul propriétaire. */
+const saveToken = (token) => {
+  const kept = fs.existsSync(ENV_FILE)
+    ? fs
+        .readFileSync(ENV_FILE, 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*ERP_GITHUB_TOKEN\s*=/.test(line))
+    : [];
+  const body = [...kept.filter((line, i, all) => line.trim() || all[i + 1]?.trim()), `ERP_GITHUB_TOKEN=${token}`, ''];
+  fs.writeFileSync(ENV_FILE, body.join('\n'), {mode: 0o600});
+  fs.chmodSync(ENV_FILE, 0o600);
+};
+
+export const login = async () => {
+  const token = await askSecret('Collez le jeton GitHub (il ne s\'affichera pas), puis Entrée : ');
+  if (!token) throw new Error('Aucun jeton saisi.');
+  const repo = await checkToken(token);
+  saveToken(token);
+  return repo;
 };
 
 const git = (args, {cwd = ROOT, token} = {}) => {
@@ -170,11 +239,14 @@ const print = (s) => {
 const main = async () => {
   const [command, ...rest] = process.argv.slice(2);
   try {
-    if (command === 'sync') print(await sync({fromLocal: rest.includes('--from-local')}));
+    if (command === 'login') {
+      const repo = await login();
+      console.log(`Jeton vérifié sur ${repo} et enregistré dans .env — « npm run erp:sync » peut suivre.`);
+    } else if (command === 'sync') print(await sync({fromLocal: rest.includes('--from-local')}));
     else if (command === 'status') print(status());
     else if (command === 'token') console.log(await installationToken());
     else {
-      console.error('usage: node tools/erp-source.mjs <sync [--from-local] | status | token>');
+      console.error('usage: node tools/erp-source.mjs <login | sync [--from-local] | status | token>');
       process.exitCode = 2;
     }
   } catch (error) {

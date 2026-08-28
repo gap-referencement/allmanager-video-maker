@@ -209,8 +209,9 @@ npm run erp:sync   # erp-source/ remis sur origin/main — libellés, couleurs e
 ```
 
 Le miroir est ignoré par git, **on n'y écrit jamais**, et aucun rendu n'en dépend : il
-ne sert qu'à lire le produit qu'on reconstitue. Si la commande échoue (clé privée de
-l'App absente, réseau), le dire à l'utilisateur plutôt que de reconstituer de mémoire.
+ne sert qu'à lire le produit qu'on reconstitue. Si la commande échoue (aucun accès
+enregistré — `npm run erp:login` — ou réseau), le dire à l'utilisateur plutôt que de
+reconstituer de mémoire.
 
 **Une vidéo occupe deux dossiers, et c'est imposé par Remotion** : `staticFile()` ne
 sert qu'un seul `public/`, à la racine du projet. Les médias d'une vidéo (les pages du

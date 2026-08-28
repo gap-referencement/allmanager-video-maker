@@ -1,6 +1,6 @@
 ---
 name: installation
-description: Installer le studio vidéo All Manager sur une machine neuve — Windows ou macOS — ou réparer une installation qui ne marche pas : Node, ffmpeg, Git, Claude Code, le clone du dépôt, les dépendances des deux socles, la clé de l'App GitHub, le miroir du code de l'ERP, et le rendu de vérification qui prouve que tout fonctionne. Couvre aussi ce qu'un clone neuf ne contient pas (les vidéos, les assets partagés) et les pièges propres à chaque système. À utiliser dès que quelqu'un dit "installer", "je viens de cloner", "nouvelle machine", "ça ne marche pas chez moi", "npm run … échoue", "je n'arrive pas à rendre", "mettre en place le studio", ou "/installation".
+description: Installer le studio vidéo All Manager sur une machine neuve — Windows ou macOS — ou réparer une installation qui ne marche pas : Node, ffmpeg, Git, Claude Code, le clone du dépôt, les dépendances des deux socles, le jeton d'accès au code de l'ERP, le miroir, et le rendu de vérification qui prouve que tout fonctionne. Couvre aussi ce qu'un clone neuf ne contient pas (les vidéos, les assets partagés) et les pièges propres à chaque système. À utiliser dès que quelqu'un dit "installer", "je viens de cloner", "nouvelle machine", "ça ne marche pas chez moi", "npm run … échoue", "je n'arrive pas à rendre", "mettre en place le studio", ou "/installation".
 ---
 
 # Skill : installer le studio vidéo (Windows et macOS)
@@ -147,44 +147,41 @@ lent, pas bloqué. Laisser finir.
 
 ---
 
-## 5. La clé de l'App GitHub, puis le miroir de l'ERP
+## 5. L'accès au code de l'ERP
 
-Les écrans des vidéos sont reconstitués d'après le code du front. Le studio le lit à
-travers une App GitHub qui n'a que la permission « Contents: read-only ».
+Les écrans des vidéos sont reconstitués d'après le code du front : c'est ce qui donne les
+libellés et les couleurs exacts. **Étape facultative** — sans elle tout fonctionne, les
+écrans sont alors reconstitués d'après les captures que la personne fournit. Le dire
+plutôt que de laisser croire à un échec.
 
-1. Récupérer le fichier `.pem` — soit auprès de la personne qui administre l'App, soit
-   sur github.com → Settings → Developer settings → GitHub Apps →
-   `allmanager-video-maker` → **Generate a private key**.
-2. Le déposer, **hors du dépôt** :
+Ce qu'on lui donne est un **jeton**, jamais la clé privée de l'App : un *fine-grained
+token* GitHub, dépôt `gap-referencement/erp` uniquement, permission
+**Contents: Read-only**, avec une expiration. Il se révoque personne par personne,
+il n'ouvre que la lecture, et il tient sur une ligne.
 
-   ```bash
-   # macOS
-   mkdir -p ~/.config/allmanager-video-maker
-   mv ~/Downloads/allmanager-video-maker.*.private-key.pem ~/.config/allmanager-video-maker/erp-app.pem
-   chmod 600 ~/.config/allmanager-video-maker/erp-app.pem
-   ```
+```bash
+npm run erp:login     # demande le jeton (saisie masquée), le VÉRIFIE auprès de GitHub, l'enregistre dans .env
+npm run erp:sync      # rapatrie le miroir dans erp-source/
+```
 
-   ```powershell
-   # Windows
-   mkdir "$env:USERPROFILE\.config\allmanager-video-maker"
-   move "$env:USERPROFILE\Downloads\allmanager-video-maker.*.private-key.pem" "$env:USERPROFILE\.config\allmanager-video-maker\erp-app.pem"
-   ```
+Ne jamais faire créer le fichier `.env` à la main : l'Explorateur Windows refuse les noms
+commençant par un point et Notepad y ajoute `.txt`. Ne jamais non plus faire coller le
+jeton dans un `echo … > .env`, qui le laisse dans l'historique du shell. `erp:login`
+existe pour ces deux raisons, et il n'enregistre rien tant que GitHub n'a pas confirmé
+que le jeton ouvre le dépôt.
 
-3. Rapatrier le miroir :
+Ce que `erp:login` répond, et quoi en faire :
 
-   ```bash
-   npm run erp:sync
-   ```
+| Message | Ce qui s'est passé |
+|---|---|
+| `Jeton vérifié sur … et enregistré` | continuer par `npm run erp:sync` |
+| `Ce jeton n'est pas reconnu par GitHub` | expiré, révoqué, ou collé incomplet — le refaire créer |
+| `Ce jeton est valide mais n'ouvre pas …` | il a été créé sans le dépôt, ou sans `Contents: Read-only` |
 
-   La sortie donne le commit et la date du code miroité. Le dossier `erp-source/` est
-   ignoré par git et **ne se modifie jamais**.
-
-**Cette clé donne accès en lecture à tout le code de l'ERP.** Si la personne ne doit pas
-l'avoir, sauter cette étape : le studio fonctionne sans miroir, Claude reconstitue alors
-les écrans d'après les captures fournies — au prix des libellés et des couleurs exacts.
-Le dire clairement plutôt que de laisser croire que l'étape a échoué.
-
----
+Le poste de référence et la CI, eux, portent l'**App GitHub** (App ID `4750478`) et sa
+clé privée dans `~/.config/allmanager-video-maker/erp-app.pem` — `erp:sync` la trouve
+tout seul. **Cette clé ne se distribue jamais** : qui l'a peut fabriquer des jetons à
+volonté, pour toute l'installation.
 
 ## 6. La preuve : un rendu de 25 images
 
@@ -244,5 +241,5 @@ suivi.
   avant de livrer une vidéo : ne jamais livrer en sautant le QA.
 - **Le rendu de vérification échoue au téléchargement du navigateur** → réseau
   d'entreprise ou proxy. Réessayer hors VPN avant de chercher plus loin.
-- **`npm run erp:sync` : « La clé privée de l'App GitHub est introuvable »** → le `.pem`
-  n'est pas au bon endroit (§ 5), ou porte encore son nom de téléchargement.
+- **`npm run erp:sync` : « Aucun accès au code de l'ERP n'est enregistré »** → `npm run
+  erp:login` n'a pas été fait, ou son jeton a expiré (§ 5).
