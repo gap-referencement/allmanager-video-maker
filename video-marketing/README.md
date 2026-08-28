@@ -88,8 +88,8 @@ vit dans la `<Sequence>` du chapitre reste en secondes **locales** — les mises
 écrit comptés depuis son début et les lit tels quels. La sortie d'un chapitre (`exit`)
 se joue après sa fin, pendant l'entrée du suivant : jamais de cadre vide.
 
-Le mode d'emploi complet est dans la commande `/video-marketing`
-(`.rulesync/commands/video-marketing.md`).
+Le mode d'emploi complet est dans le skill `/video-marketing`
+(`.claude/skills/video-marketing/SKILL.md`).
 
 ## Le code
 

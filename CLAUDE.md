@@ -6,11 +6,11 @@ pas partie de l'ERP et n'en modifie jamais le code.
 | Dossier            | Ce que c'est                                    | Comment on l'utilise         |
 | ------------------ | ----------------------------------------------- | ---------------------------- |
 | `video-demo/`      | socle des démos produit (musique, encarts)      | skill `/remotion-demo`       |
-| `video-marketing/` | socle des vidéos promo (sans son, charte site)  | commande `/video-marketing`  |
+| `video-marketing/` | socle des vidéos promo (sans son, charte site)  | skill `/video-marketing`     |
 | `video-tracker/`   | la page où l'utilisateur brief, relit, valide   | `node video-tracker/cli.mjs` |
 | `tools/`           | l'accès en lecture seule au code de l'ERP       | `npm run erp:sync`           |
 
-Le runbook complet d'une vidéo est dans le skill ou la commande — les lire **avant** de
+Le runbook complet d'une vidéo est dans son skill — le lire **avant** de
 toucher à quoi que ce soit. Les trois règles qui ne se négocient pas :
 
 - **Toute vidéo est du motion design.** Les écrans sont reconstitués en React d'après

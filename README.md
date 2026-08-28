@@ -7,7 +7,7 @@ travers une App GitHub en lecture seule, il n'en fait jamais partie.
 
 ```
 video-demo/       socle Remotion des démos produit    — musique, encarts, curseur   (skill /remotion-demo)
-video-marketing/  socle Remotion des vidéos promo     — sans son, charte du site    (commande /video-marketing)
+video-marketing/  socle Remotion des vidéos promo     — sans son, charte du site    (skill /video-marketing)
 video-tracker/    la page de suivi d'une vidéo        — brief, brouillons, commentaires, validation
 tools/            l'accès en lecture seule au code de l'ERP
 erp-source/       ← ignoré : le miroir du code de l'ERP, rapatrié par `npm run erp:sync`

@@ -1,20 +1,21 @@
 ---
-description: "Créer ou reprendre une vidéo marketing All Manager (motion design, sans son, charte du site) dans le socle Remotion video-marketing/ : chapitres, écrans ERP reconstitués, mise en avant de composants choisis, assets hors ERP, rendu et contrôle"
-argument-hint: "[sujet]"
+name: video-marketing
+description: Créer ou reprendre une vidéo MARKETING All Manager (promotionnelle, motion design, sans son, dans la charte du site) dans le socle Remotion partagé `video-marketing/` du studio vidéo All Manager (dépôt `allmanager-video-maker`) — les écrans sont reconstitués en React d'après le code du front, jamais une capture montée. Couvre la page de suivi (brief, brouillons, commentaires, validation), le budget de durée déduit du nombre d'idées, les chapitres, la mise en avant de composants choisis, les assets hors ERP, le rendu et le contrôle. À utiliser dès que l'utilisateur dit "vidéo marketing", "vidéo promo", "vidéo promotionnelle", "spot", "une vidéo pour le site", "présentation All Manager", "reprendre la vidéo promo", ou "/video-marketing".
 ---
 
-sujet = $ARGUMENTS
+# Skill : vidéo marketing All Manager (Remotion, motion design, sans son)
 
 Runbook d'une vidéo **marketing** All Manager : une vidéo promotionnelle en motion
 design, **sans son**, dans la charte du site. Le socle est `video-marketing/` à la
 racine du studio — **jamais un nouveau projet Remotion**, et jamais le socle des démos
-(`video-demo/`, commande `/remotion-demo`) qui, lui, montre une fonctionnalité avec
+(`video-demo/`, skill `/remotion-demo`) qui, lui, montre une fonctionnalité avec
 musique et encarts.
 
-`sujet` est facultatif et ne sert qu'à s'y retrouver : **on ne demande rien dans la
-conversation** — pas de sujet, pas de nom de dossier, pas de format. On ouvre le suivi
-et on donne le lien (section « Le suivi ») ; le reste, l'utilisateur le remplit dans la
-page. On commence avec ce qu'on a.
+Un sujet peut arriver en argument (`/video-marketing les nouveautés 2026`) ou dans la
+phrase de l'utilisateur. Il est **facultatif et ne sert qu'à s'y retrouver** : **on ne
+demande rien dans la conversation** — pas de sujet, pas de nom de dossier, pas de
+format. On ouvre le suivi et on donne le lien (section « Le suivi ») ; le reste,
+l'utilisateur le remplit dans la page. On commence avec ce qu'on a.
 
 ## 0. D'abord : le miroir du code de l'ERP est à jour
 
