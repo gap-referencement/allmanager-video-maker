@@ -1,0 +1,9 @@
+# Ce que Prettier ne touche pas : ce qui n'est pas du code, ou pas le nôtre.
+node_modules
+public
+videos/**/out
+videos/**/frames
+videos/**/raw
+package-lock.json
+brand-kit
+*.md

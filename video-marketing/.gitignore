@@ -1,0 +1,17 @@
+# Chaque vidéo vit dans videos/<slug>/ : git ne doit jamais la voir.
+/videos/*
+!/videos/.gitkeep
+
+# Remotion ne sert qu'UN seul dossier public/ : les médias d'une vidéo y vivent, hors
+# de son dossier, invisibles pour git. Ce qui est suivi : le kit (logos, polices), les
+# polices de l'ERP, et le dossier des assets partagés (son README ; les fichiers
+# fournis — logos partenaires, mascotte — sont à déposer, pas à versionner).
+/public/*
+!/public/brand/
+!/public/erp/
+!/public/assets/
+/public/assets/*
+!/public/assets/README.md
+
+/out/
+/raw/

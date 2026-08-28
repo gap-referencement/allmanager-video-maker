@@ -1,0 +1,81 @@
+# video-tracker — la page de suivi d'une vidéo
+
+Une page locale, une par vidéo, où l'utilisateur **répond au brief, dépose ses
+médias, relit les brouillons, commente et valide** — et d'où Claude Code reçoit
+chaque demande dans la conversation ouverte par `/video-marketing` ou
+`/remotion-demo`. Node ≥ 20 et rien d'autre à l'exécution, un seul serveur pour toutes
+les vidéos.
+
+Trois binaires sont utilisés s'ils sont là, et seulement dégradent la page s'ils manquent :
+`ffprobe` (dimensions et durée des rendus), `ffmpeg` (la copie web `final_web.mp4` en
+BT.709 `+faststart`) et `yt-dlp` (rapatrier un lien YouTube / Loom / Vimeo dans `raw/`).
+`npm install` n'est nécessaire que pour `npm run lint` et `npm run format` — jamais pour
+faire tourner le suivi ; `npm test` marche sans rien installer.
+
+**Celui qui demande une vidéo ne reçoit qu'un lien.** Il ne choisit aucun nom : le
+dossier est tiré au sort (`2026-08-27-cb2b`), puis **prend le nom du sujet dès que le
+brief arrive** (`controle-des-arc`) — `videos/` et son jumeau `public/` sont renommés,
+l'id de composition et les chemins d'`assets.ts` réécrits, la page ouverte redirigée,
+et le flux d'événements l'annonce. L'ancien nom continue de résoudre.
+
+**Une vidéo qui existe déjà se reprend telle quelle** : `cli start` avec le chemin de
+son dossier adopte ses rendus (`out/*.mp4`) comme brouillons et version finale, y
+recolle les chapitres du `plan.ts` courant, et ouvre la page **en relecture** — même
+pour une vidéo faite avant que le suivi n'existe.
+
+```
+http://localhost:4800/                          toutes les vidéos suivies — on choisit celle sur laquelle travailler
+http://localhost:4800/marketing                 les mêmes, vidéos marketing seulement
+http://localhost:4800/demo                      les mêmes, démos produit seulement
+http://localhost:4800/marketing/<dossier>       une vidéo marketing (socle video-marketing/)
+http://localhost:4800/demo/<dossier>            une vidéo démo (socle video-demo/)
+```
+
+Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la liste de son genre.
+
+## La boucle
+
+```
+ brief ──▶ working ──▶ review ──▶ working ──▶ review … ──▶ working ──▶ done
+ (questions   (loader,    (brouillon,   (Claude      (brouillon    (rendu 4K,   (finale)
+  + médias)    journal)    commentaires) corrige)      n+1)          QA)
+```
+
+1. **Brief** — les questions dépendent du genre (`questions.mjs`) ; les médias
+   se déposent dans la même page : _référence_ (→ `videos/<slug>/raw/`, jamais dans
+   la vidéo) ou _à intégrer_ (→ `public/<slug>/`). Un lien YouTube / Loom / Vimeo est
+   rapatrié dans `raw/` par `yt-dlp` s'il est installé. « Envoyer à Claude » écrit
+   un événement.
+2. **Fabrication** — la page montre le statut que Claude publie (`cli status`), la
+   progression du rendu, le journal.
+3. **Relecture** — le brouillon se lit dans la page ; une pause + un clic sur l'image
+   posent un repère (temps, chapitre du `plan.ts`, position) ; on écrit le
+   commentaire. « Traiter les commentaires » et « rendre la version finale en 4K »
+   écrivent un événement.
+4. **Finale** — rendue à `--scale=2`, contrôlée par `npm run qa`, copiée en
+   `final_web.mp4` (BT.709, `+faststart`).
+
+## Côté Claude
+
+```bash
+node video-tracker/cli.mjs start marketing            # dossier tiré au sort, vidéo créée, serveur lancé → IMPRIME LE LIEN
+node video-tracker/cli.mjs start <chemin/de/la/video> # reprend une vidéo existante : ses rendus deviennent les brouillons, page en relecture
+node video-tracker/cli.mjs list                       # les vidéos suivies : titre, phase et lien de chacune
+node video-tracker/cli.mjs events marketing <dossier> # ← à donner au Monitor (persistent: true) : une ligne ⚡ par demande
+node video-tracker/cli.mjs read marketing <dossier>   # le brief, les médias, les commentaires ouverts (acquitte la demande)
+node video-tracker/cli.mjs status marketing <dossier> "Reconstitution de l'écran ARC…"
+node video-tracker/cli.mjs render marketing <dossier> draft          # numérote, suit la progression, passe la page en relecture
+node video-tracker/cli.mjs resolve marketing <dossier> <id> --reply="pilule déplacée sous le tableau"
+node video-tracker/cli.mjs render marketing <dossier> final          # 4K + QA + copie web → phase « done »
+node video-tracker/cli.mjs delete marketing <dossier> [--all]       # retire du suivi (--all : efface aussi les dossiers)
+node video-tracker/cli.mjs stop                       # refuse pendant une fabrication ou si une page est ouverte (--force)
+```
+
+L'état d'une vidéo vit avec elle, hors git, dans `videos/<dossier>/tracker/` :
+`state.json` (la page), `progress.json` (la progression du rendu, volatile et tenue à
+l'écart de l'état pour ne pas écraser un commentaire écrit au même instant) et
+`events.jsonl` (les demandes). Le serveur en route : `.run/server.pid`, `.run/server.log`.
+
+Une vidéo tirée au sort puis abandonnée (brief jamais envoyé, aucun rendu) se retire
+d'un clic depuis la liste ; tout le reste passe par `cli delete`, qui refuse sans
+`--force` dès qu'il y a du travail.

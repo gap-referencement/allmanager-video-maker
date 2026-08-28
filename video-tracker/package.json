@@ -1,0 +1,23 @@
+{
+  "name": "video-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "La page de suivi des vidéos All Manager (démo et marketing) : brief, brouillons, commentaires, finale — pilotée par Claude Code. Aucune dépendance à l'exécution.",
+  "scripts": {
+    "start": "node server.mjs",
+    "stop": "node cli.mjs stop",
+    "test": "node --test \"test/*.test.mjs\"",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.9.1",
+    "globals": "17.11.0",
+    "prettier": "3.9.6"
+  }
+}

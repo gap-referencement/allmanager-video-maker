@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+
+# Le miroir en lecture seule du code de l'ERP — `npm run erp:sync` le rapatrie.
+/erp-source/
+
+# Les secrets de l'App GitHub. La clé privée vit hors du dépôt :
+# ~/.config/allmanager-video-maker/erp-app.pem
+/.env
+*.pem

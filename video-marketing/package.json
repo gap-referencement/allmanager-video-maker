@@ -1,0 +1,41 @@
+{
+  "name": "video-marketing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Socle Remotion des vidéos marketing All Manager — motion design, sans son. Les vidéos vivent dans videos/, hors git.",
+  "scripts": {
+    "studio": "remotion studio",
+    "new": "bash scripts/new-video.sh",
+    "plan": "node scripts/plan-info.mjs",
+    "assets": "node scripts/assets-check.mjs",
+    "prune": "node scripts/prune-videos.mjs",
+    "draft": "remotion render --muted --scale=0.5 --jpeg-quality=80 --crf=24 --overwrite",
+    "final": "remotion render --muted --image-format=png --crf=15 --overwrite",
+    "qa": "bash scripts/qa.sh",
+    "typecheck": "tsc --noEmit",
+    "typecheck:socle": "tsc --noEmit -p tsconfig.socle.json",
+    "test": "node scripts/test.mjs",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.516",
+    "@remotion/fonts": "4.0.516",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.516"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.9.1",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.11.0",
+    "prettier": "3.9.6",
+    "prettier-plugin-organize-imports": "4.3.0",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "8.68.0"
+  }
+}

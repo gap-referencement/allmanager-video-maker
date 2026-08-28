@@ -1,0 +1,3 @@
+# Le serveur en route : pid et journal.
+/.run/
+node_modules/

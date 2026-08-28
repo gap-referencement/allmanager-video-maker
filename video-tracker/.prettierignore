@@ -1,0 +1,11 @@
+node_modules/
+.run/
+package-lock.json
+
+# L'imbrication des `el()` est la structure de la page : la casser sur 120 colonnes
+# double la taille du fichier et la rend illisible. ESLint le couvre.
+public/app.js
+public/app.css
+
+# Généré depuis REVIEW.md.
+REVIEW.html
