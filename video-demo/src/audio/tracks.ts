@@ -1,12 +1,12 @@
 /**
  * Le catalogue des musiques du socle : trois ambiances, une par genre de vidéo,
  * choisies et validées le 2026-08-25. Les fichiers vivent dans `public/brand/music/`,
- * suivis par git comme les polices, et normalisés à −18 LUFS par `scripts/music-add.sh` :
+ * suivis par git comme les polices, et normalisés à −18 LUFS par `scripts/music-add.mjs` :
  * un seul réglage de volume vaut pour toutes. Leur licence est dans `LICENSES.md`, à côté.
  *
  * Une vidéo choisit une piste par sa clé (`MUSIC.track` dans `plan.ts`), jamais par un
  * chemin : une clé inconnue ne compile pas. Ajouter une piste = la passer dans
- * `music-add.sh`, l'inscrire ici avec la durée imprimée, et la déclarer dans `LICENSES.md`.
+ * `npm run music:add`, l'inscrire ici avec la durée imprimée, et la déclarer dans `LICENSES.md`.
  */
 export type Track = {
   /** Le nom du fichier dans `public/brand/music/`. */

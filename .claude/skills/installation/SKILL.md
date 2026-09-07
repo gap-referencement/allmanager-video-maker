@@ -29,14 +29,12 @@ node -v            # attendu : v20 ou plus
 npm -v
 git --version
 ffmpeg -version    # première ligne suffit
-bash --version     # Windows : indispensable, les scripts qa/new passent par bash
 ```
 
 | Sortie | Ce que ça veut dire | Où aller |
 |---|---|---|
 | `node` absent ou < v20 | rien ne tournera | § 1 |
 | `ffmpeg` absent | le contrôle avant livraison (`npm run qa`) refusera de démarrer | § 1 |
-| `bash` absent (Windows) | `npm run new` et `npm run qa` échoueront | § 1, encadré bash |
 | tout est là | passer au dépôt | § 3 |
 
 Si le dépôt est déjà cloné, compléter :
@@ -65,18 +63,10 @@ winget install yt-dlp.yt-dlp        # facultatif : rapatrier une vidéo de réf�
 démarrage d'un nouveau terminal. Une commande « introuvable » juste après un `winget
 install` est presque toujours ça, pas un échec d'installation.
 
-> **bash doit répondre.** Les scripts `npm run new`, `npm run qa` et `npm run music:add`
-> sont des scripts bash. Git for Windows en fournit un, mais son installeur ne met par
-> défaut que `C:\Program Files\Git\cmd` dans le PATH, où `bash.exe` **n'est pas**.
-> Vérifier `bash --version` ; s'il est introuvable, le plus simple est de dire à npm
-> quel shell utiliser, une fois pour toutes :
->
-> ```powershell
-> npm config set script-shell "C:\Program Files\Git\bin\bash.exe"
-> ```
->
-> Puis revérifier avec `npm run qa` sur un rendu existant, ou au pire `bash --version`
-> après avoir ajouté `C:\Program Files\Git\bin` au PATH.
+> **Rien à faire côté shell.** Toutes les commandes du studio (`npm run new`, `qa`,
+> `music:add`, `plan`…) sont des scripts Node : pas de bash à installer, pas de PATH à
+> compléter, pas de `script-shell` à régler. Si une consigne plus ancienne demande
+> d'ajouter `C:\Program Files\Git\bin` au PATH, elle est périmée.
 
 ### macOS
 
@@ -154,34 +144,41 @@ libellés et les couleurs exacts. **Étape facultative** — sans elle tout fonc
 écrans sont alors reconstitués d'après les captures que la personne fournit. Le dire
 plutôt que de laisser croire à un échec.
 
-Ce qu'on lui donne est un **jeton**, jamais la clé privée de l'App : un *fine-grained
-token* GitHub, dépôt `gap-referencement/erp` uniquement, permission
-**Contents: Read-only**, avec une expiration. Il se révoque personne par personne,
-il n'ouvre que la lecture, et il tient sur une ligne.
+Ce qu'on lui donne est **un fichier `.env`**, déjà rempli, préparé une fois pour toute
+l'équipe. Il porte la clé de lecture de l'App GitHub `allmanager-video-maker`, installée
+sur `gap-referencement/erp` avec la seule permission `contents: read` : elle n'ouvre que
+la lecture de ce dépôt, et elle a été créée pour être distribuée.
+
+Le poser à la racine du clone (à côté de `package.json`), puis :
 
 ```bash
-npm run erp:login     # demande le jeton (saisie masquée), le VÉRIFIE auprès de GitHub, l'enregistre dans .env
 npm run erp:sync      # rapatrie le miroir dans erp-source/
+npm run erp:status    # de quand il date
 ```
 
-Ne jamais faire créer le fichier `.env` à la main : l'Explorateur Windows refuse les noms
-commençant par un point et Notepad y ajoute `.txt`. Ne jamais non plus faire coller le
-jeton dans un `echo … > .env`, qui le laisse dans l'historique du shell. `erp:login`
-existe pour ces deux raisons, et il n'enregistre rien tant que GitHub n'a pas confirmé
-que le jeton ouvre le dépôt.
+Sous Windows, faire copier le fichier reçu — **ne jamais le faire créer à la main** :
+l'Explorateur refuse les noms commençant par un point et Notepad y ajoute `.txt`. Un
+`.env` qui s'appelle en réalité `.env.txt` est la panne n° 1 de cette étape ;
+`dir /a` dans le dossier montre le vrai nom.
 
-Ce que `erp:login` répond, et quoi en faire :
+Ce fichier porte une clé : sur macOS il est écrit en `0600`, mais **sous Windows les
+droits Unix n'ont aucun effet** — il y est lisible par tout ce qui tourne sous cette
+session. Le laisser dans le dossier du studio ; jamais sur un partage réseau, jamais
+dans un dossier synchronisé (OneDrive, Drive), jamais dans un dépôt.
+
+Ce que répond `erp:sync`, et quoi en faire :
 
 | Message | Ce qui s'est passé |
 |---|---|
-| `Jeton vérifié sur … et enregistré` | continuer par `npm run erp:sync` |
-| `Ce jeton n'est pas reconnu par GitHub` | expiré, révoqué, ou collé incomplet — le refaire créer |
-| `Ce jeton est valide mais n'ouvre pas …` | il a été créé sans le dépôt, ou sans `Contents: Read-only` |
+| `erp-source/  <sha>  <date>` | c'est bon, l'étape est finie |
+| `Aucun accès au code de l'ERP n'est enregistré` | le `.env` n'est pas là, ou pas au bon nom (voir ci-dessus) |
+| une erreur GitHub `401` | la clé du `.env` a été révoquée — en redemander un à jour |
 
-Le poste de référence et la CI, eux, portent l'**App GitHub** (App ID `4750478`) et sa
-clé privée dans `~/.config/allmanager-video-maker/erp-app.pem` — `erp:sync` la trouve
-tout seul. **Cette clé ne se distribue jamais** : qui l'a peut fabriquer des jetons à
-volonté, pour toute l'installation.
+Qui préfère un accès individuel — révocable pour une seule personne — passe par
+`npm run erp:login` : il demande un *fine-grained token* (dépôt `gap-referencement/erp`,
+permission **Contents: Read-only**), le vérifie auprès de GitHub et l'enregistre.
+Le `.env` de l'équipe se fabrique, lui, depuis le poste qui détient la clé de l'App :
+`npm run erp:pack-env -- <clé.pem>`.
 
 ## 6. La preuve : un rendu de 25 images
 
@@ -241,5 +238,6 @@ suivi.
   avant de livrer une vidéo : ne jamais livrer en sautant le QA.
 - **Le rendu de vérification échoue au téléchargement du navigateur** → réseau
   d'entreprise ou proxy. Réessayer hors VPN avant de chercher plus loin.
-- **`npm run erp:sync` : « Aucun accès au code de l'ERP n'est enregistré »** → `npm run
-  erp:login` n'a pas été fait, ou son jeton a expiré (§ 5).
+- **`npm run erp:sync` : « Aucun accès au code de l'ERP n'est enregistré »** → le `.env`
+  de l'équipe n'a pas été posé à la racine du clone, ou Windows l'a nommé `.env.txt`
+  (§ 5).

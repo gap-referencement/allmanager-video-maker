@@ -1,7 +1,7 @@
 # Musiques du socle — licences
 
 Trois pistes, une ambiance par genre, choisies et validées le 2026-08-25. Chaque
-fichier ici est passé par `scripts/music-add.sh` (−18 LUFS, MP3 192 kbps) : ce n'est pas
+fichier ici est passé par `npm run music:add` (−18 LUFS, MP3 192 kbps) : ce n'est pas
 l'original, c'est une version modifiée — ce que les deux licences autorisent. **La page
 source est la preuve de licence** : elle ne se perd pas, elle se colle dans une
 contestation Content ID.

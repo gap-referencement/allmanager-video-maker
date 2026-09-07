@@ -18,10 +18,10 @@ video-demo/
     components/        les briques : video/ identity/ surfaces/ overlays/ text/ buttons/ focus/ sound/
     audio/             le catalogue des musiques : trois ambiances, une par genre
   scripts/
-    new-video.sh       npm run new — une vidéo depuis le template
+    new-video.mjs      npm run new — une vidéo depuis le template
     plan-info.mjs      npm run plan — vérifier un plan sans rendre
-    qa.sh              npm run qa — le contrôle d'un rendu avant livraison
-    music-add.sh       npm run music:add — l'ingestion d'une musique : −18 LUFS, rangée, à déclarer
+    qa.mjs             npm run qa — le contrôle d'un rendu avant livraison
+    music-add.mjs      npm run music:add — l'ingestion d'une musique : −18 LUFS, rangée, à déclarer
   template/_video_/    le squelette d'une vidéo (plan, composition, écran erp/), copié à chaque démo
   public/brand/        logos + polices du kit (OFL) + les trois musiques et leurs licences — suivis
   public/erp/fonts/    Mulish (OFL) — suivie : tout écran reconstitué en a besoin
@@ -62,7 +62,7 @@ données : `npm run plan -- ma-demo` le vérifie en quelques secondes, sans rien
 
 ## La musique
 
-Toute vidéo a une musique de fond, et `qa.sh` refuse un rendu muet. Le socle en tient
+Toute vidéo a une musique de fond, et `npm run qa` refuse un rendu muet. Le socle en tient
 trois, une ambiance par genre, dans `public/brand/music/` — normalisées au même niveau
 (−18 LUFS) pour qu'un seul réglage vaille pour toutes :
 

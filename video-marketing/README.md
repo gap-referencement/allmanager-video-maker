@@ -25,7 +25,7 @@ video-marketing/
     components/     les briques : video/ surfaces/ text/ identity/ overlays/ focus/ motion/ transitions/ assets/ icons/
     text/           le balisage `**mots forts**`, sans React : le lint et les composants s'en servent
     assets/         le manifeste des médias venus d'ailleurs que de l'ERP
-  scripts/          new-video.sh · plan-info.mjs · assets-check.mjs · prune-videos.mjs · test.mjs · qa.sh
+  scripts/          new-video.mjs · plan-info.mjs · assets-check.mjs · prune-videos.mjs · test.mjs · qa.mjs
   tests/            les tests du montage : chapitres, lint, caméra, curseur
   template/_video_/ le squelette d'une vidéo : plan, chapitres, écran erp/, assets
   public/brand/     logos + polices du kit — suivis

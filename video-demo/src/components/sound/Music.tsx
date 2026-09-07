@@ -13,7 +13,7 @@ import {TRACKS} from '../../audio';
  * boucle ; `loopVolumeCurveBehavior="extend"` garde alors un frame qui continue de
  * compter d'une boucle à l'autre, sans quoi le fondu de sortie ne tomberait jamais.
  *
- * Les fichiers sont normalisés à −18 LUFS à l'ingestion (`scripts/music-add.sh`) :
+ * Les fichiers sont normalisés à −18 LUFS à l'ingestion (`scripts/music-add.mjs`) :
  * `level` 1 est le lit discret d'une vidéo, et il vaut pour toutes les pistes.
  */
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;

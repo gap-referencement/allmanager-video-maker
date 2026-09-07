@@ -17,13 +17,28 @@ demande rien dans la conversation** — pas de sujet, pas de nom de dossier, pas
 format. On ouvre le suivi et on donne le lien (section « Le suivi ») ; le reste,
 l'utilisateur le remplit dans la page. On commence avec ce qu'on a.
 
+## `<STUDIO>` — la racine du studio, établie une fois
+
+Toutes les commandes de ce runbook sont **absolues** : la conversation peut se dérouler
+depuis n'importe quel dossier, et un `cd` relatif fabrique un projet Remotion au mauvais
+endroit. `<STUDIO>` est la racine du clone de `allmanager-video-maker` — elle n'est pas
+la même d'une machine à l'autre, et sous Windows elle ressemble à `C:/video/allmanager-video-maker`.
+L'établir avant la première commande, puis la réutiliser telle quelle :
+
+```bash
+git rev-parse --show-toplevel     # depuis le dossier de travail : la racine du studio
+```
+
+Si la réponse n'est pas le studio (dossier de travail ailleurs, ou pas un dépôt git),
+demander le chemin du clone à l'utilisateur — ne jamais le deviner.
+
 ## 0. D'abord : le miroir du code de l'ERP est à jour
 
-**Première chose à faire, avant de lire ou de toucher quoi que ce soit** — et à refaire
+**Aussitôt `<STUDIO>` connu, avant de lire ou de toucher quoi que ce soit** — et à refaire
 à chaque reprise de la vidéo et avant chaque rendu livré :
 
 ```bash
-cd /Users/lucasl/Projects/allmanager-video-maker
+cd <STUDIO>
 npm run erp:sync   # erp-source/ = le code de l'ERP en lecture seule, remis sur origin/main
 ```
 
@@ -147,7 +162,7 @@ suivantes** — l'ancien continue de résoudre, mais le lien à donner est le no
   qu'aucune couleur ne s'écrit en dur : `npm run lint` refuse un hexadécimal, un
   `rgba()`, un `Math.random()`, un `Date.now()`, une `transition` CSS et un import
   croisé `erp` ↔ `brand`. Les couleurs propres à une page vont dans le `ink.ts` de sa vidéo.
-- **Sans son.** Pas de musique, pas de voix : `qa.sh` refuse une piste audio. Le
+- **Sans son.** Pas de musique, pas de voix : `npm run qa` refuse une piste audio. Le
   message doit se comprendre en lisant : un titre par chapitre, ses mots forts en gras.
 - **Le wording du kit** : vouvoyer, « All Manager » avec ses majuscules, les mots du
   métier (devis, commande, ARC, planning, pose, chantier, SAV), jamais un chiffre, un
@@ -164,7 +179,7 @@ suivantes** — l'ancien continue de résoudre, mais le lien à donner est le no
 ## 2. Créer la vidéo
 
 ```bash
-cd /Users/lucasl/Projects/allmanager-video-maker/video-marketing
+cd <STUDIO>/video-marketing
 npm run new -- <slug>          # copie template/_video_ → videos/<slug>/, crée public/<slug>/
 npm run studio                 # la vidéo est dans la liste, à côté de la composition « squelette »
 npm run prune                  # les dossiers abandonnés au squelette (--yes pour supprimer)

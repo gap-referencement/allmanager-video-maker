@@ -25,6 +25,9 @@ import path from 'node:path';
 import * as L from './lib.mjs';
 import {QUESTIONS} from './questions.mjs';
 
+/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
+const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
 const argv = process.argv.slice(2);
 const flags = {};
 const positional = [];
@@ -191,7 +194,7 @@ const start = async () => {
   let created = false;
   if (!fs.existsSync(L.videoDir(kind, slug))) {
     // Le mode d'emploi qu'imprime le template est du bruit ici : on ne le montre qu'en cas d'échec.
-    const result = spawnSync('npm', ['run', '-s', 'new', '--', slug], {cwd: socle, encoding: 'utf8'});
+    const result = spawnSync(NPM, ['run', '-s', 'new', '--', slug], {cwd: socle, encoding: 'utf8'});
     if (result.status !== 0) die(`npm run new -- ${slug} a échoué :\n${result.stdout ?? ''}${result.stderr ?? ''}`);
     created = true;
   }
@@ -276,9 +279,16 @@ const open = () => {
 
 /**
  * Le serveur sert toutes les vidéos à la fois, y compris celles d'une autre session de
- * Claude Code : l'arrêter coupe leur page sous les yeux de qui la regarde.
+ * Claude Code : l'arrêter coupe leur page sous les yeux de qui la regarde. D'où le
+ * contrôle du PID avant de tuer quoi que ce soit — un fichier `.pid` périmé peut
+ * désigner un processus recyclé. Windows n'a pas de `ps` : `tasklist` n'y donne que le
+ * nom de l'image, ce qui suffit à ne pas tuer un programme qui n'est pas un node.
  */
 const isTrackerPid = (pid) => {
+  if (process.platform === 'win32') {
+    const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {encoding: 'utf8'});
+    return result.status === 0 && /^"node\.exe"/i.test((result.stdout ?? '').trim());
+  }
   const result = spawnSync('ps', ['-p', String(pid), '-o', 'command='], {encoding: 'utf8'});
   return result.status === 0 && /video-tracker[/\\]server\.mjs/.test(result.stdout ?? '');
 };
@@ -642,9 +652,6 @@ const probe = (file) => {
   }
 };
 
-/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-
 const runRender = (socle, args, logFile, onProgress) =>
   new Promise((resolve) => {
     const log = fs.createWriteStream(logFile);
@@ -810,7 +817,7 @@ const render = async () => {
   let qa = {ok: true, output: 'contrôle qualité sauté (--no-qa)'};
   if (!flags['no-qa']) {
     L.updateState(kind, slug, (s) => L.journal(s, 'Contrôle qualité du rendu final'));
-    const result = spawnSync('npm', ['run', '-s', 'qa', '--', slug, 'final'], {
+    const result = spawnSync(NPM, ['run', '-s', 'qa', '--', slug, 'final'], {
       cwd: socle,
       encoding: 'utf8',
       env: {...process.env, FORCE_COLOR: '0'},

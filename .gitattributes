@@ -1,9 +1,8 @@
-# Les scripts sont lus par bash — y compris sous Windows, via le bash de Git for
-# Windows. Un checkout en CRLF les casse dès le shebang (`$'\r': command not found`),
-# quelle que soit la configuration git de la machine.
+# Tout ce que Node et Remotion exécutent ou analysent : un checkout en CRLF casse un
+# shebang et déroute un parseur, quelle que soit la configuration git de la machine.
+# (Le studio n'a plus un seul script shell : les commandes sont en Node, pour tourner à
+# l'identique sur macOS et sous Windows. La règle reste, au cas où il en revienne un.)
 *.sh text eol=lf
-
-# Même raison pour ce que Node et Remotion exécutent ou analysent.
 *.mjs text eol=lf
 *.js text eol=lf
 *.ts text eol=lf

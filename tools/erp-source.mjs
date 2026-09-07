@@ -12,6 +12,7 @@
  *   node tools/erp-source.mjs sync      le miroir existe et pointe sur origin/main
  *   node tools/erp-source.mjs status    ce que le miroir contient, et de quand il date
  *   node tools/erp-source.mjs token     le jeton utilisé pour parler à GitHub, pour dépanner
+ *   node tools/erp-source.mjs pack-env  le .env que toute l'équipe recopie, à partir de la clé de l'App
  *
  * `sync --from-local` clone depuis un checkout local de l'ERP : le dépannage quand la
  * clé privée de l'App n'est pas encore sur la machine.
@@ -22,7 +23,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CHECKOUT = path.join(ROOT, 'erp-source');
@@ -61,16 +62,32 @@ export const config = () => {
     branch: merged.ERP_BRANCH,
     appId: merged.ERP_APP_ID,
     token: merged.ERP_GITHUB_TOKEN || '',
-    keyPath: merged.ERP_APP_PRIVATE_KEY || KEY_CANDIDATES.find((p) => fs.existsSync(p)) || '',
+    appKey: merged.ERP_APP_PRIVATE_KEY || KEY_CANDIDATES.find((p) => fs.existsSync(p)) || '',
     localCheckout: merged.ERP_LOCAL_CHECKOUT,
   };
 };
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 
+/**
+ * La clé privée de l'App, quelle que soit la forme sous laquelle elle arrive : un chemin
+ * vers le `.pem`, ou la clé elle-même en base64. Cette seconde forme tient sur une ligne,
+ * donc dans un `.env` — le fichier unique qu'on distribue, au lieu d'un `.pem` à déposer
+ * au bon endroit sur chaque poste.
+ */
+const privateKeyPem = (value) => {
+  const compact = value.replace(/\s+/g, '');
+  if (compact.length > 200 && /^[A-Za-z0-9+/]+=*$/.test(compact)) {
+    const decoded = Buffer.from(compact, 'base64').toString('utf8');
+    if (decoded.includes('PRIVATE KEY')) return decoded;
+  }
+  if (value.includes('PRIVATE KEY')) return value;
+  return fs.readFileSync(value, 'utf8');
+};
+
 /** Le JWT que GitHub demande pour parler AU NOM DE L'APP (10 min max, horloge tolérée à 60 s). */
-const appJwt = ({appId, keyPath}) => {
-  const key = crypto.createPrivateKey(fs.readFileSync(keyPath, 'utf8'));
+const appJwt = ({appId, appKey}) => {
+  const key = crypto.createPrivateKey(privateKeyPem(appKey));
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({alg: 'RS256', typ: 'JWT'}));
   const body = b64url(JSON.stringify({iat: now - 60, exp: now + 540, iss: appId}));
@@ -100,26 +117,37 @@ const api = async (url, {auth, method = 'GET', body}) => {
  * Un jeton d'installation, restreint au dépôt de l'ERP et à la lecture du code : il
  * expire au bout d'une heure et n'est jamais écrit sur le disque.
  */
-export const installationToken = async () => {
-  const cfg = config();
+export const installationToken = async (cfg = config()) => {
   if (cfg.token) return cfg.token;
-  if (!cfg.keyPath) {
+  if (!cfg.appKey) {
     throw new Error(
       [
         "Aucun accès au code de l'ERP n'est enregistré sur cette machine.",
         '',
-        '  node tools/erp-source.mjs login',
+        "Poser à la racine du studio le fichier `.env` distribué par l'équipe : il porte la clé",
+        "de lecture de l'App GitHub, et il n'y a rien d'autre à installer.",
         '',
-        "demande un jeton de lecture, le vérifie et l'enregistre. Le jeton se crée sur",
-        `github.com → Settings → Developer settings → Fine-grained tokens : dépôt ${cfg.repo},`,
-        'permission « Contents: Read-only », et rien d\'autre.',
-        "Une machine qui porte l'App GitHub peut aussi passer par sa clé privée",
-        `(${KEY_CANDIDATES[0]}, ou ERP_APP_PRIVATE_KEY).`,
+        'À défaut, `node tools/erp-source.mjs login` enregistre un jeton personnel — un',
+        `fine-grained token sur ${cfg.repo}, permission « Contents: Read-only », et rien d'autre.`,
       ].join('\n'),
     );
   }
   const jwt = appJwt(cfg);
-  const install = await api(`https://api.github.com/repos/${cfg.repo}/installation`, {auth: jwt});
+  let install;
+  try {
+    install = await api(`https://api.github.com/repos/${cfg.repo}/installation`, {auth: jwt});
+  } catch (error) {
+    const status = /→ (\d{3})/.exec(String(error.message))?.[1];
+    if (status === '401')
+      throw new Error(
+        [
+          "Cette clé de lecture n'est pas (ou n'est plus) acceptée par GitHub : elle a été révoquée,",
+          `ou elle n'appartient pas à l'App ${cfg.appId}. En redemander un « .env » à jour.`,
+        ].join(' '),
+      );
+    if (status === '404') throw new Error(`L'App ${cfg.appId} n'est pas installée sur ${cfg.repo}.`);
+    throw error;
+  }
   const granted = await api(`https://api.github.com/app/installations/${install.id}/access_tokens`, {
     auth: jwt,
     method: 'POST',
@@ -147,14 +175,16 @@ const askSecret = (question) =>
   });
 
 /**
- * Ce que le jeton ouvre vraiment. Sans cet appel, une faute de copie ne se verrait qu'au
- * clone ; et l'erreur brute de GitHub est un bloc JSON qu'on ne montre à personne.
+ * Ce que le jeton ouvre vraiment : la branche de référence, c'est-à-dire exactement ce
+ * que `sync` ira chercher. Sans cet appel, une faute de copie ne se verrait qu'au clone ;
+ * et l'erreur brute de GitHub est un bloc JSON qu'on ne montre à personne. Le champ
+ * `permissions` du dépôt, lui, ne prouve rien ici : il décrit les droits d'un utilisateur,
+ * et un jeton d'installation le reçoit à `false` alors qu'il lit très bien.
  */
 const checkToken = async (token) => {
   const cfg = config();
-  let repo;
   try {
-    repo = await api(`https://api.github.com/repos/${cfg.repo}`, {auth: token});
+    await api(`https://api.github.com/repos/${cfg.repo}/branches/${cfg.branch}`, {auth: token});
   } catch (error) {
     const status = /→ (\d{3})/.exec(String(error.message))?.[1];
     if (status === '401')
@@ -165,11 +195,14 @@ const checkToken = async (token) => {
       );
     throw error;
   }
-  if (!repo?.permissions?.pull) throw new Error(`Ce jeton atteint ${cfg.repo} sans pouvoir le lire.`);
-  return repo.full_name;
+  return cfg.repo;
 };
 
-/** Le jeton vit dans .env, que git ignore, lisible par son seul propriétaire. */
+/**
+ * Le jeton vit dans .env, que git ignore. Les droits sont refermés sur son propriétaire
+ * là où le système le permet : sous Windows, `chmod` ne pilote que le bit lecture seule,
+ * et le fichier reste lisible par tout ce qui tourne sous cette session.
+ */
 const saveToken = (token) => {
   const kept = fs.existsSync(ENV_FILE)
     ? fs
@@ -180,6 +213,28 @@ const saveToken = (token) => {
   const body = [...kept.filter((line, i, all) => line.trim() || all[i + 1]?.trim()), `ERP_GITHUB_TOKEN=${token}`, ''];
   fs.writeFileSync(ENV_FILE, body.join('\n'), {mode: 0o600});
   fs.chmodSync(ENV_FILE, 0o600);
+};
+
+/**
+ * Le `.env` que toute l'équipe recopie : la clé de l'App sur une ligne, et rien à poser
+ * ailleurs. Elle est essayée avant d'être empaquetée — une clé qui n'ouvre pas le dépôt
+ * se découvre ici, pas sur dix postes. Ses droits sont refermés comme ceux d'un jeton —
+ * donc sans effet sous Windows : le fichier qu'on distribue s'y protège autrement.
+ */
+export const packEnv = async (pemPath, out = ENV_FILE) => {
+  const cfg = {...config(), token: '', appKey: fs.readFileSync(pemPath, 'utf8')};
+  const repo = await checkToken(await installationToken(cfg));
+  const body = [
+    "# L'accès en lecture seule au code de l'ERP — studio vidéo All Manager.",
+    '# À poser à la racine du dépôt, nommé « .env ». « npm run erp:sync » fait le reste.',
+    '',
+    `ERP_APP_ID=${cfg.appId}`,
+    `ERP_APP_PRIVATE_KEY=${Buffer.from(cfg.appKey).toString('base64')}`,
+    '',
+  ];
+  fs.writeFileSync(out, body.join('\n'), {mode: 0o600});
+  fs.chmodSync(out, 0o600);
+  return {out, repo};
 };
 
 export const login = async () => {
@@ -195,28 +250,34 @@ const git = (args, {cwd = ROOT, token} = {}) => {
   return execFileSync('git', [...auth, ...args], {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']}).trim();
 };
 
-const sparse = () => {
-  git(['-C', CHECKOUT, 'sparse-checkout', 'init', '--cone']);
-  git(['-C', CHECKOUT, 'sparse-checkout', 'set', ...SPARSE_PATHS]);
+/**
+ * Le miroir est un clone partiel : chaque commande qui matérialise des fichiers va
+ * chercher les blobs manquants sur le remote. Elles portent donc toutes le jeton, pas
+ * seulement `clone` et `fetch` — sinon git réclame un identifiant sur un poste qui n'a
+ * jamais été connecté à GitHub.
+ */
+const sparse = (token) => {
+  git(['-C', CHECKOUT, 'sparse-checkout', 'init', '--cone'], {token});
+  git(['-C', CHECKOUT, 'sparse-checkout', 'set', ...SPARSE_PATHS], {token});
 };
 
 /** Le miroir, cloné s'il manque, remis sur la branche de référence s'il est là. */
 export const sync = async ({fromLocal = false} = {}) => {
   const cfg = config();
   const fresh = !fs.existsSync(path.join(CHECKOUT, '.git'));
-  const source = fromLocal ? `file://${cfg.localCheckout}` : `https://github.com/${cfg.repo}.git`;
+  const source = fromLocal ? pathToFileURL(cfg.localCheckout).href : `https://github.com/${cfg.repo}.git`;
   const token = fromLocal ? undefined : await installationToken();
 
   if (fresh) {
     fs.rmSync(CHECKOUT, {recursive: true, force: true});
     git(['clone', '--filter=blob:none', '--depth=1', '--no-checkout', '--branch', cfg.branch, source, CHECKOUT], {token});
-    sparse();
-    git(['-C', CHECKOUT, 'checkout', cfg.branch]);
+    sparse(token);
+    git(['-C', CHECKOUT, 'checkout', cfg.branch], {token});
   } else {
     git(['-C', CHECKOUT, 'remote', 'set-url', 'origin', source]);
     git(['-C', CHECKOUT, 'fetch', '--depth=1', '--prune', 'origin', cfg.branch], {token});
-    sparse();
-    git(['-C', CHECKOUT, 'reset', '--hard', `origin/${cfg.branch}`]);
+    sparse(token);
+    git(['-C', CHECKOUT, 'reset', '--hard', `origin/${cfg.branch}`], {token});
     git(['-C', CHECKOUT, 'clean', '-fd']);
   }
   return status();
@@ -245,8 +306,14 @@ const main = async () => {
     } else if (command === 'sync') print(await sync({fromLocal: rest.includes('--from-local')}));
     else if (command === 'status') print(status());
     else if (command === 'token') console.log(await installationToken());
-    else {
-      console.error('usage: node tools/erp-source.mjs <login | sync [--from-local] | status | token>');
+    else if (command === 'pack-env') {
+      if (!rest[0]) throw new Error('usage: pack-env <clé privée .pem de l\'App> [destination]');
+      const {out, repo} = await packEnv(rest[0], rest[1]);
+      console.log(`Clé vérifiée sur ${repo}. Le .env à distribuer : ${out}`);
+    } else {
+      console.error(
+        'usage: node tools/erp-source.mjs <login | sync [--from-local] | status | token | pack-env <clé.pem>>',
+      );
       process.exitCode = 2;
     }
   } catch (error) {

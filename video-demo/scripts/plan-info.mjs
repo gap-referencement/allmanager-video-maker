@@ -10,7 +10,7 @@
  * le début de chaque scène, les compteurs. Un plan refusé (`assertTimeline`,
  * `assertCursor`, `windowFor`) sort en erreur avec son vrai message.
  *
- * `--json` est ce que `qa.sh` lit pour connaître le plafond et la durée attendue.
+ * `--json` est ce que `qa.mjs` lit pour connaître le plafond et la durée attendue.
  */
 import {build} from 'esbuild';
 import {mkdirSync, rmSync} from 'node:fs';

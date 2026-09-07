@@ -24,6 +24,21 @@ la vidéo, pour elle seule — section 1.
 
 ---
 
+## `<STUDIO>` — la racine du studio, établie une fois
+
+Toutes les commandes de ce runbook sont **absolues** : la conversation peut se dérouler
+depuis n'importe quel dossier, et un `cd` relatif fabrique un projet Remotion au mauvais
+endroit. `<STUDIO>` est la racine du clone de `allmanager-video-maker` — elle n'est pas
+la même d'une machine à l'autre, et sous Windows elle ressemble à `C:/video/allmanager-video-maker`.
+L'établir avant la première commande, puis la réutiliser telle quelle :
+
+```bash
+git rev-parse --show-toplevel     # depuis le dossier de travail : la racine du studio
+```
+
+Si la réponse n'est pas le studio (dossier de travail ailleurs, ou pas un dépôt git),
+demander le chemin du clone à l'utilisateur — ne jamais le deviner.
+
 ## Le suivi — la page où l'utilisateur brief, relit et valide
 
 Une démo se pilote depuis une page locale (`video-tracker/`, à la racine du dépôt) :
@@ -47,7 +62,7 @@ résoudre, mais le lien à donner est le nouveau.
    depuis le template (`npm run new`), le serveur démarre et la page s'ouvre dans le
    navigateur.
    ```bash
-   node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs start demo
+   node <STUDIO>/video-tracker/cli.mjs start demo
    ```
    La commande imprime le lien (`http://localhost:4800/demo/<dossier>`) : c'est **ce
    lien, tel quel**, qu'on donne dans la conversation.
@@ -55,7 +70,7 @@ résoudre, mais le lien à donner est le nouveau.
    **Reprendre une vidéo existante** — « je veux retravailler celle-ci », avec ou sans
    son chemin, qu'elle ait été faite avec le suivi ou bien avant lui :
    ```bash
-   node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs start /Users/lucasl/Projects/allmanager-video-maker/video-demo/videos/annotation-arc
+   node <STUDIO>/video-tracker/cli.mjs start <STUDIO>/video-demo/videos/annotation-arc
    ```
    `start` accepte le **chemin du dossier de la vidéo** aussi bien qu'un genre. Il
    reprend les rendus déjà sur le disque (`out/*.mp4`) comme brouillons et version
@@ -66,7 +81,7 @@ résoudre, mais le lien à donner est le nouveau.
 2. Armer l'écoute avec l'outil **Monitor** (`persistent: true`, description
    `tracker demo/<dossier>`), commande :
    ```
-   node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs events demo <dossier>
+   node <STUDIO>/video-tracker/cli.mjs events demo <dossier>
    ```
    Puis **donner le lien** en une phrase — « Votre vidéo se prépare ici : <lien> —
    répondez aux quelques questions et cliquez sur Envoyer » — et **s'arrêter là**.
@@ -74,7 +89,7 @@ résoudre, mais le lien à donner est le nouveau.
 3. Chaque événement arrive dans la conversation comme une ligne `⚡`. Toujours commencer
    par lire ce que la page contient (cela acquitte la demande et le dit à l'utilisateur) :
    ```bash
-   node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs read demo <dossier>
+   node <STUDIO>/video-tracker/cli.mjs read demo <dossier>
    ```
    **Le brief est volontairement court** — la fonctionnalité, comment ça se passe étape
    par étape, où ce sera publié. Le reste **ne se demande pas, il se déduit** :
@@ -93,12 +108,12 @@ résoudre, mais le lien à donner est le nouveau.
    commentaires ouverts — chacun avec son id, son temps dans le rendu, **la scène et le
    temps local** (ceux de `plan.ts`, carte-titre déjà déduite) et le repère posé sur l'image.
    - `⚡ brief envoyé` → fabriquer la vidéo (sections 0 à 6) en narrant chaque étape pour
-     le loader de la page — `node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs status demo <dossier> "Rasterisation du PDF…"` —
-     puis rendre : `node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs render demo <dossier> draft`.
+     le loader de la page — `node <STUDIO>/video-tracker/cli.mjs status demo <dossier> "Rasterisation du PDF…"` —
+     puis rendre : `node <STUDIO>/video-tracker/cli.mjs render demo <dossier> draft`.
    - `⚡ commentaires à traiter` → corriger chacun, l'acquitter en disant ce qui a été
-     fait — `node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs resolve demo <dossier> <id> --reply="encart raccourci, 1 s de plus"` —
+     fait — `node <STUDIO>/video-tracker/cli.mjs resolve demo <dossier> <id> --reply="encart raccourci, 1 s de plus"` —
      puis `render … draft`. Un commentaire qu'on ne suit pas s'acquitte aussi, en disant pourquoi.
-   - `⚡ rendu final demandé` → `node /Users/lucasl/Projects/allmanager-video-maker/video-tracker/cli.mjs render demo <dossier> final`
+   - `⚡ rendu final demandé` → `node <STUDIO>/video-tracker/cli.mjs render demo <dossier> final`
      (4K par `--scale=2`, `npm run qa`, copie `final_web.mp4` BT.709 `+faststart`, page en
      « finale ») ; copier le fichier hors du dépôt et donner son chemin dans la conversation.
    - `⚡ média ajouté` pendant la fabrication → le prendre en compte dans le brouillon en cours.
@@ -148,7 +163,7 @@ Puis décider :
 - **L'accroche** : le titre de la carte-titre est la promesse ; la ligne dessous, ce que
   le client ne fait plus — section 2. Elle se décide avant de monter.
 - **La musique** : une des trois du catalogue, choisie par le genre (section 5, « La
-  musique ») — jamais une piste ramenée d'ailleurs sans passer par `music-add.sh`.
+  musique ») — jamais une piste ramenée d'ailleurs sans passer par `npm run music:add`.
 - **fps** : `30`.
 
 ---
@@ -183,10 +198,10 @@ allmanager-video-maker/video-demo/
       focus/         Camera · Spotlight · Cursor · Pulse
       sound/         Music — la musique de fond
     audio/           LE CATALOGUE DES MUSIQUES : tracks.ts (trois ambiances) · cue.ts (MusicCue)
-  scripts/new-video.sh   une vidéo depuis le template (`npm run new`)
+  scripts/new-video.mjs  une vidéo depuis le template (`npm run new`)
   scripts/plan-info.mjs  vérifier un plan sans rendre (`npm run plan`)
-  scripts/qa.sh          le contrôle d'un rendu avant livraison (`npm run qa`)
-  scripts/music-add.sh   l'ingestion d'une musique (`npm run music:add`) : −18 LUFS, rangée, à déclarer
+  scripts/qa.mjs         le contrôle d'un rendu avant livraison (`npm run qa`)
+  scripts/music-add.mjs  l'ingestion d'une musique (`npm run music:add`) : −18 LUFS, rangée, à déclarer
   template/_video_/   le squelette d'une vidéo motion : plan.ts · video.tsx · erp/{layout,data,events,Screen}
   public/
     brand/            logos + polices du kit — suivis
@@ -204,7 +219,7 @@ que la permission « Contents: read-only ». Avant de reconstituer un écran, et
 chaque rendu livré :
 
 ```bash
-cd /Users/lucasl/Projects/allmanager-video-maker
+cd <STUDIO>
 npm run erp:sync   # erp-source/ remis sur origin/main — libellés, couleurs et écrans à jour
 ```
 
@@ -222,7 +237,7 @@ titre que `videos/<slug>/`. Tout le reste (plan, écrans, références, rendus) 
 Créer une vidéo — une commande, et **aucun fichier versionné n'est touché** :
 
 ```bash
-cd /Users/lucasl/Projects/allmanager-video-maker/video-demo
+cd <STUDIO>/video-demo
 npm run new -- ma-demo         # copie le template, écrit l'id, crée public/ma-demo raw/ frames/
 npm run studio                 # la vidéo apparaît toute seule dans la liste
 ```
@@ -756,7 +771,7 @@ modification du socle (des fichiers suivis par git) : **jamais pendant une vidé
 **Itérer en draft**, passer en pleine qualité une seule fois à la fin :
 
 ```bash
-cd /Users/lucasl/Projects/allmanager-video-maker/video-demo
+cd <STUDIO>/video-demo
 npm run draft -- ma-demo videos/ma-demo/out/draft.mp4     # rapide, jetable
 npm run final -- ma-demo videos/ma-demo/out/final.mp4     # --image-format=png --crf=15
 

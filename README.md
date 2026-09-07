@@ -44,28 +44,32 @@ structure). Le studio lit ce code dans `erp-source/`, un miroir **en lecture seu
 `gap-referencement/erp` qu'il ne modifie jamais et que git ignore.
 
 ```bash
-npm run erp:login     # demande un jeton, le vérifie, l'enregistre dans .env
 npm run erp:sync      # clone/fetch erp-source/ sur origin/main
 npm run erp:status    # ce que contient le miroir, et de quand il date
 ```
 
-**Le jeton, c'est ce qu'on distribue.** Un *fine-grained token* GitHub sur le seul dépôt
-`gap-referencement/erp`, permission **Contents: Read-only**, avec une expiration : il se
-révoque personne par personne, il ne donne que la lecture, et il tient sur une ligne.
-`erp:login` refuse de l'enregistrer tant que GitHub ne confirme pas qu'il ouvre bien le
-dépôt — une faute de copie se voit tout de suite, pas trois étapes plus loin.
+**Ce qu'on distribue, c'est un `.env`.** L'App GitHub `allmanager-video-maker` (owner
+`@gap-referencement`, App ID `4750478`) est installée sur `gap-referencement/erp` avec la
+seule permission **`contents: read`** : elle a été créée pour ça. Sa clé privée, en base64
+sur une ligne, tient donc dans un `.env` que chacun pose à la racine de son clone — et il
+n'y a rien d'autre à installer. Le studio signe un JWT avec, l'échange contre un jeton
+d'installation d'une heure, et le passe à git dans un en-tête : aucun jeton n'est écrit
+sur le disque et rien n'entre dans `.git/config`.
 
-**L'App GitHub reste le socle des machines durables** (poste de référence, CI) :
-`allmanager-video-maker`, owner `@gap-referencement`, App ID `4750478`, installée sur
-`gap-referencement/erp` en `contents:read`. Sa clé privée se dépose dans
-`~/.config/allmanager-video-maker/erp-app.pem` ; le studio signe un JWT avec, l'échange
-contre un jeton d'installation d'une heure, et le passe à git dans un en-tête. **Cette
-clé ne se distribue pas** : qui l'a peut fabriquer des jetons à volonté.
+```bash
+npm run erp:pack-env -- ~/allmanager-video-maker.private-key.pem   # écrit le .env à distribuer
+```
 
-Dans les deux cas, rien n'entre dans `.git/config` et aucun jeton d'installation n'est
-écrit sur le disque. Sans aucun accès, `npm run erp:sync -- --from-local` dépanne depuis
-un clone local de l'ERP, et le studio fonctionne quand même : les écrans sont alors
-reconstitués d'après les captures fournies.
+La clé est essayée avant d'être empaquetée : si elle n'ouvre pas le dépôt, on le voit là
+et pas sur dix postes. Le fichier est écrit en `0600` — une protection qui n'existe que
+sur macOS et Linux : sous Windows, il ne doit pas finir dans un dossier synchronisé. En contrepartie, cette clé est commune — la révoquer (App settings
+→ Private keys) coupe tout le monde d'un coup et oblige à redistribuer le fichier. Pour
+un accès qui se retire personne par personne, `npm run erp:login` enregistre à la place un
+*fine-grained token* individuel sur le seul dépôt de l'ERP, en **Contents: Read-only**.
+
+Sans aucun accès, `npm run erp:sync -- --from-local` dépanne depuis un clone local de
+l'ERP, et le studio fonctionne quand même : les écrans sont alors reconstitués d'après les
+captures fournies.
 
 ## Ce que git ne voit pas
 
