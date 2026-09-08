@@ -1,5 +1,7 @@
 import React from 'react';
-import {Composition} from 'remotion';
+import {Composition, Still} from 'remotion';
+import type {SocialModule} from '../social';
+import {SOCIAL_FORMATS, SOCIAL_FORMAT_KEYS} from '../social';
 import type {VideoModule} from './video-contract';
 
 /**
@@ -11,12 +13,13 @@ import type {VideoModule} from './video-contract';
  * bundler de Remotion.
  */
 const videos = require.context('../../videos', true, /^\.\/[^/]+\/video\.tsx$/);
+const socials = require.context('../../videos', true, /^\.\/[^/]+\/social\.tsx$/);
 
 /** Le nom du dossier, rendu acceptable comme id de composition. */
 const slugOf = (key: string) =>
   key
     .replace(/^\.\//, '')
-    .replace(/\/video\.tsx$/, '')
+    .replace(/\/(video|social)\.tsx$/, '')
     .replace(/[^a-zA-Z0-9-]/g, '-');
 
 type Entry = {key: string; slug: string} & ({module: VideoModule} | {error: Error});
@@ -52,6 +55,53 @@ const refused = (slug: string, error: Error): React.FC => {
 
 const entries = videos.keys().map(load);
 
+type SocialEntry = {key: string; slug: string} & ({module: SocialModule} | {error: Error});
+
+/**
+ * Les images de contexte de la vidéo (`videos/<slug>/social.tsx`), découvertes comme
+ * elle, et refusées comme elle : une seule `<Still>` qui lève le vrai message plutôt
+ * qu'un dossier d'images silencieusement vide.
+ */
+const loadSocial = (key: string): SocialEntry => {
+  const slug = slugOf(key);
+  try {
+    return {key, slug, module: socials(key) as SocialModule};
+  } catch (thrown) {
+    const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+    console.error(`[video-demo] ${slug} : social.tsx refusé — ${error.message}`);
+    return {key, slug, error};
+  }
+};
+
+const socialEntries = socials.keys().map(loadSocial);
+
+/** Les neuf `<Still>` d'une vidéo : trois propositions × trois formats. */
+const stillsOf = (entry: SocialEntry) => {
+  if ('error' in entry) {
+    return [
+      <Still
+        key={entry.key}
+        id={`${entry.slug}-social`}
+        component={refused(`${entry.slug} (social.tsx)`, entry.error)}
+        width={1200}
+        height={630}
+      />,
+    ];
+  }
+  return entry.module.SOCIAL.flatMap((proposition) =>
+    SOCIAL_FORMAT_KEYS.map((format) => (
+      <Still
+        key={`${entry.key}-${proposition.key}-${format}`}
+        id={`${entry.slug}-social-${proposition.key}-${format}`}
+        component={proposition.Image}
+        width={SOCIAL_FORMATS[format].width}
+        height={SOCIAL_FORMATS[format].height}
+        defaultProps={{format, title: proposition.title, note: proposition.note}}
+      />
+    ))
+  );
+};
+
 export const Compositions: React.FC = () => (
   <>
     {entries.map((entry) => {
@@ -82,5 +132,6 @@ export const Compositions: React.FC = () => (
         />
       );
     })}
+    {socialEntries.flatMap(stillsOf)}
   </>
 );

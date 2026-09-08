@@ -564,13 +564,51 @@ const ROUTES = {
     return {ok: true};
   },
 
+  /**
+   * D'autres images de contexte : l'utilisateur dit ce qui ne va pas, Claude reprend
+   * `videos/<slug>/social.tsx` et refait les neuf fichiers. La page passe en fabrication
+   * le temps du rendu, comme pour la musique.
+   */
+  'POST images': async (ctx) => {
+    const {kind, slug, state} = ctx;
+    if (!state.images.sets.length) throw new HttpError(400, 'aucune image pour le moment');
+    notWhileWorking(state, 'vous pourrez redemander des images');
+    const text = String((await body(ctx)).text ?? '').trim();
+    L.updateState(kind, slug, (s) => {
+      s.images.request = {text, at: L.now()};
+      s.phase = 'working';
+      s.pending.images = true;
+      L.journal(s, text ? `Autres images demandées — « ${text} »` : "D'autres images demandées");
+    });
+    L.writeProgress(kind, slug, null);
+    L.appendEvent(kind, slug, {type: 'images', note: text});
+    return {ok: true};
+  },
+
+  /** D'autres publications : le texte se réécrit sans toucher ni à la vidéo ni aux images. */
+  'POST publications': async (ctx) => {
+    const {kind, slug, state} = ctx;
+    if (!state.publications.sets.length) throw new HttpError(400, 'aucune publication pour le moment');
+    notWhileWorking(state, 'vous pourrez redemander des publications');
+    const text = String((await body(ctx)).text ?? '').trim();
+    L.updateState(kind, slug, (s) => {
+      s.publications.request = {text, at: L.now()};
+      s.phase = 'working';
+      s.pending.publications = true;
+      L.journal(s, text ? `Autres publications demandées — « ${text} »` : "D'autres publications demandées");
+    });
+    L.writeProgress(kind, slug, null);
+    L.appendEvent(kind, slug, {type: 'publications', note: text});
+    return {ok: true};
+  },
+
   'POST final': ({kind, slug, state}) => {
     if (!state.drafts.length) throw new HttpError(400, 'aucun brouillon à valider');
     notWhileWorking(state, 'vous pourrez demander la finale');
     L.updateState(kind, slug, (s) => {
       s.phase = 'working';
       s.pending.final = true;
-      L.journal(s, 'Vidéo validée — rendu final 4K demandé à Claude');
+      L.journal(s, 'Vidéo validée — rendu final 4K et publications demandés à Claude');
     });
     L.writeProgress(kind, slug, null);
     L.appendEvent(kind, slug, {type: 'final'});

@@ -7,6 +7,7 @@
     "studio": "remotion studio",
     "new": "node scripts/new-video.mjs",
     "plan": "node scripts/plan-info.mjs",
+    "social": "node scripts/render-social.mjs",
     "assets": "node scripts/assets-check.mjs",
     "prune": "node scripts/prune-videos.mjs",
     "draft": "remotion render --scale=0.5 --jpeg-quality=80 --crf=24 --overwrite",
@@ -19,8 +20,10 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@remotion/bundler": "4.0.516",
     "@remotion/cli": "4.0.516",
     "@remotion/fonts": "4.0.516",
+    "@remotion/renderer": "4.0.516",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "remotion": "4.0.516"

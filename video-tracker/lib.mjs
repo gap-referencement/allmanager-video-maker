@@ -28,6 +28,8 @@ export const videoDir = (kind, slug) => path.join(videosDir(kind), slug);
 export const publicDir = (kind, slug) => path.join(socleDir(kind), 'public', slug);
 export const outDir = (kind, slug) => path.join(videoDir(kind, slug), 'out');
 export const rawDir = (kind, slug) => path.join(videoDir(kind, slug), 'raw');
+export const socialDir = (kind, slug) => path.join(publicDir(kind, slug), 'social');
+export const publicationsPath = (kind, slug) => path.join(videoDir(kind, slug), 'publications.json');
 export const trackerDir = (kind, slug) => path.join(videoDir(kind, slug), 'tracker');
 export const statePath = (kind, slug) => path.join(trackerDir(kind, slug), 'state.json');
 export const progressPath = (kind, slug) => path.join(trackerDir(kind, slug), 'progress.json');
@@ -144,6 +146,23 @@ export const STATE_VERSION = 1;
  */
 export const newMusic = () => ({tracks: [], request: null});
 
+/**
+ * Les images de contexte et les publications marchent comme la musique : des **séries**
+ * numérotées (la dernière est celle qui compte, les précédentes restent pour comparer)
+ * et la demande en cours quand l'utilisateur en veut d'autres.
+ *
+ * Une série d'images porte ses propositions et, pour chacune, un fichier par format ;
+ * une série de publications porte ses posts, par réseau. Les images vivent dans
+ * `public/<slug>/social/`, le texte des publications dans `videos/<slug>/publications.json`.
+ */
+export const newImages = () => ({sets: [], request: null});
+export const newPublications = () => ({sets: [], request: null});
+
+/** La série qui compte : la dernière rendue. */
+export const latestSet = (bag) => bag?.sets?.[bag.sets.length - 1] ?? null;
+
+export const nextSetNumber = (bag) => (bag?.sets ?? []).reduce((max, s) => Math.max(max, Number(s.n) || 0), 0) + 1;
+
 export const newState = (kind, slug) => ({
   version: STATE_VERSION,
   kind,
@@ -163,7 +182,9 @@ export const newState = (kind, slug) => ({
   final: null,
   comments: [],
   music: newMusic(),
-  pending: {answers: false, comments: false, final: false, music: false},
+  images: newImages(),
+  publications: newPublications(),
+  pending: {answers: false, comments: false, final: false, music: false, images: false, publications: false},
 });
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -191,7 +212,17 @@ export const normalizeState = (raw, kind, slug) => {
     comments: asArray(raw.comments),
     final: raw.final && typeof raw.final === 'object' ? raw.final : null,
     music: {...newMusic(), ...(raw.music ?? {}), tracks: asArray(raw.music?.tracks)},
-    pending: {answers: false, comments: false, final: false, music: false, ...(raw.pending ?? {})},
+    images: {...newImages(), ...(raw.images ?? {}), sets: asArray(raw.images?.sets)},
+    publications: {...newPublications(), ...(raw.publications ?? {}), sets: asArray(raw.publications?.sets)},
+    pending: {
+      answers: false,
+      comments: false,
+      final: false,
+      music: false,
+      images: false,
+      publications: false,
+      ...(raw.pending ?? {}),
+    },
   };
   delete state.progress;
   return state;

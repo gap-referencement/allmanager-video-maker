@@ -105,7 +105,28 @@ npm run plan -- ma-demo                                   # le plan, sans rendre
 npm run draft -- ma-demo videos/ma-demo/out/draft.mp4    # brouillon, jetable
 npm run final -- ma-demo videos/ma-demo/out/final.mp4    # pleine qualité, une seule fois
 npm run qa -- ma-demo final                              # durée (celle du plan, sous le budget), noir, blanc, figé, musique + planches-contact
+npm run social -- ma-video           # les images de contexte : 3 propositions × 3 formats
 ```
+
+## Les images de contexte
+
+Trois propositions, chacune composée dans **trois formats** — LinkedIn 1200 × 630, mobile
+1080 × 1920, miniature YouTube 1280 × 720 : neuf fichiers, rendus par Remotion sur le même
+montage que la vidéo, dans la même charte. Ce sont eux qu'on poste avec elle, ou seuls.
+
+```bash
+npm run social -- ma-video           # les neuf PNG → public/ma-video/social/
+node video-tracker/cli.mjs images demo ma-video   # …et la page de suivi les propose
+```
+
+La composition s'écrit dans `videos/ma-video/social.tsx`, comme le montage s'écrit dans
+`plan.ts` : trois `SocialProposition` (`key`, `title`, `note`, `Image`). Le socle n'en fait
+que des `<Still>` — `<slug>-social-a-linkedin` — et `<SocialFrame format>` donne la taille,
+le fond et la police.
+
+**Chaque format est recomposé, jamais recadré.** Une miniature YouTube est lue à 210 px de
+large dans un fil : elle porte moins de mots et plus gros que l'image LinkedIn, et le
+vertical redit le propos de haut en bas. `format` dit à la proposition lequel elle dessine.
 
 ## Le code
 

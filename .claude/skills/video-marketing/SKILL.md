@@ -319,6 +319,77 @@ musique se juge dans la vidéo.
 `ELEVENLABS_API_KEY`, le dire à l'utilisateur — le socle marketing n'a pas de catalogue
 de repli, et une vidéo n'emprunte pas la musique d'une autre.
 
+## Les images de contexte — avec le premier brouillon
+
+La vidéo ne part jamais seule : **trois propositions d'image**, chacune composée dans
+**trois formats** (LinkedIn 1200 × 630, mobile 1080 × 1920, miniature YouTube 1280 × 720),
+soit neuf fichiers. Elles se font **en même temps que le premier brouillon**, pas à la fin.
+
+Elles s'écrivent dans `videos/<slug>/social.tsx`, comme le montage s'écrit dans `plan.ts` :
+
+```ts
+import {SocialFrame, type SocialImageProps, type SocialProposition} from '../../src/social';
+
+const Promesse: React.FC<SocialImageProps> = ({format}) => (
+  <SocialFrame format={format}>…</SocialFrame>
+);
+
+export const SOCIAL: SocialProposition[] = [
+  {key: 'a', title: 'La promesse', note: 'Le titre en grand — celle qui ouvre un post.', Image: Promesse},
+  …
+];
+```
+
+```bash
+node <STUDIO>/video-tracker/cli.mjs images marketing <slug>   # rend les neuf et les met dans la page
+```
+
+Ce qui compte :
+
+- **Trois propositions vraiment différentes**, pas trois nuances : la phrase du brief en
+  grand, l'étendue (ce que la vidéo couvre), un écran en gros plan. Chacune porte un
+  `title` et une `note` — c'est ce qui aide l'utilisateur à choisir.
+- **Chaque format est recomposé, jamais recadré.** `format` dit lequel on dessine : la
+  miniature YouTube est lue à 210 px de large dans un fil (moins de mots, plus gros,
+  quatre pilules au lieu de huit), le vertical redit le propos de haut en bas.
+- **Les mêmes briques que la vidéo** : `src/brand` pour l'habillage, `src/erp` pour les
+  écrans reconstitués. Jamais une capture, jamais une image générée.
+- Rien ne touche le bord : un fil rogne les bords.
+
+**Quand l'utilisateur en redemande d'autres** (événement `images`) : lire son commentaire
+(`cli read`), reprendre `social.tsx`, relancer `cli images`. La série précédente reste dans
+la page pour comparer.
+
+## Les publications — au même clic que la finale
+
+Le clic sur « rendre la version finale en 4K » demande **deux choses** : le rendu 4K, et
+cinq posts LinkedIn plus cinq contenus YouTube. On rend d'abord, on écrit ensuite.
+
+```bash
+node <STUDIO>/video-tracker/cli.mjs publications marketing <slug> --init   # le squelette
+#   … remplir videos/<slug>/publications.json
+node <STUDIO>/video-tracker/cli.mjs publications marketing <slug>          # le valide et le publie
+```
+
+Chaque entrée : `angle` (la pilule : « Le lancement », « Le cas client »), `title`
+(YouTube), `body`, `tags`, `media` (`{"kind":"video"}`, `{"kind":"image","key":"a","format":"youtube"}`
+ou `null`), `note` (ce qui aide à décider : « une semaine après »).
+
+Ce qui compte :
+
+- **Cinq angles différents par réseau**, pas cinq reformulations. Côté YouTube, une seule
+  vidéo est mise en ligne : son emballage, une variante de titre et de miniature à tester,
+  et des posts de l'onglet Communauté qui reprennent les images.
+- **Les mots de l'utilisateur et de l'ERP**, le vouvoiement, la voix du brief. Pas de jargon
+  qu'il n'emploie pas.
+- **On n'invente aucun fait** — témoignage, chiffre, nom de client, lien : on laisse
+  `[UN CROCHET EN MAJUSCULES]` et on le dit dans la `note`.
+- Les repères de temps (`00:46`) et les chapitres viennent du `plan.ts`, pas d'une
+  relecture à l'oreille.
+
+**Quand l'utilisateur en redemande d'autres** (événement `publications`) : reprendre
+`publications.json` et republier. Ni la vidéo ni les images ne bougent.
+
 ## 6. Rendre, puis contrôler
 
 Avec un suivi ouvert — le cas normal :
@@ -356,4 +427,6 @@ se copie hors du dépôt : `videos/` est ignoré.
 - [ ] `npm run assets` : tout est fourni, ou la liste des manques a été donnée à l'utilisateur.
 - [ ] `npm run lint`, `npm run typecheck`, `npm test` passent ; brouillon relu image par image ; `npm run qa` passe.
 - [ ] Fichier étiqueté BT.709, `+faststart`, copié hors du dépôt.
+- [ ] Les neuf images de contexte sont rendues (`cli images`) et recomposées par format, pas recadrées.
+- [ ] Les dix publications sont publiées (`cli publications`) : cinq angles par réseau, aucun fait inventé.
 - [ ] Chaque commentaire de la page est acquitté (`cli resolve … --reply`) ; la page est en « finale ».

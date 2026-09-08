@@ -9,6 +9,8 @@
  *   node video-tracker/cli.mjs read    <kind> <slug> [--all]        le brief, les médias, les commentaires ouverts (et acquitte la demande)
  *   node video-tracker/cli.mjs status  <kind> <slug> "<texte>"      ce que Claude est en train de faire — affiché dans le loader
  *   node video-tracker/cli.mjs music   <kind> <slug> [--init] [--dry] [--note="…"]  compose la musique sur le montage
+ *   node video-tracker/cli.mjs images  <kind> <slug> [--note="…"]   rend les images de contexte (3 propositions × 3 formats)
+ *   node video-tracker/cli.mjs publications <kind> <slug> [--init]  publie les 5 posts LinkedIn et 5 contenus YouTube
  *   node video-tracker/cli.mjs render  <kind> <slug> draft|final [--scale=2] [--no-qa]
  *   node video-tracker/cli.mjs resolve <kind> <slug> <id…|all> [--reply="…"]
  *   node video-tracker/cli.mjs phase   <kind> <slug> brief|working|review|done ["<texte>"]
@@ -55,6 +57,8 @@ const usage = () =>
       '  read <kind> <slug> [--all]             lire le brief / les commentaires ouverts',
       '  status <kind> <slug> "<texte>"         dire ce qui se passe',
       '  music <kind> <slug> [--init] [--dry] [--note="…"]   composer la musique sur le montage',
+      '  images <kind> <slug> [--note="…"]      rendre les images de contexte depuis social.tsx',
+      '  publications <kind> <slug> [--init]    publier publications.json dans la page',
       '  render <kind> <slug> draft|final [--scale=2] [--no-qa] [--no-music-check]',
       '  resolve <kind> <slug> <id…|all> [--reply="…"]',
       '  phase <kind> <slug> <phase> ["<texte>"]',
@@ -370,8 +374,12 @@ const describeEvent = (event) => {
       return `⚡ ${kind}/${slug} — vidéo validée, rendu final 4K demandé → ${read} puis ${cliPath} render ${kind} ${slug} final`;
     case 'music':
       return `⚡ ${kind}/${slug} — une autre musique est demandée${event.note ? ` : « ${event.note} »` : ''} → ${read}`;
+    case 'images':
+      return `⚡ ${kind}/${slug} — d'autres images de contexte sont demandées${event.note ? ` : « ${event.note} »` : ''} → ${read}`;
+    case 'publications':
+      return `⚡ ${kind}/${slug} — d'autres publications sont demandées${event.note ? ` : « ${event.note} »` : ''} → ${read}`;
     case 'media':
-      return `⚡ ${kind}/${slug} — ${event.what} ajouté pendant la fabrication : ${event.name}${event.note ? ` — « ${event.note} »` : ''}`;
+      return `⚡ ${kind}/${slug} — ${event.what} ajouté en cours de route : ${event.name}${event.note ? ` — « ${event.note} »` : ''}`;
     default:
       return `⚡ ${kind}/${slug} — ${type}`;
   }
@@ -559,10 +567,50 @@ const read = () => {
     out.push('');
   }
 
+  const imageSet = L.latestSet(state.images);
+  if (imageSet || state.images.request) {
+    out.push('## Images de contexte');
+    if (imageSet) {
+      for (const item of imageSet.items) {
+        const files = Object.entries(item.files)
+          .map(([format, file]) => `${format} → ${file}`)
+          .join(', ');
+        out.push(`- ${item.key} · ${item.title} — « ${item.note} » (${files})`);
+      }
+      out.push(
+        `_série ${imageSet.n}, composée dans ${L.rel(path.join(L.videoDir(kind, slug), 'social.tsx'))}, rendue dans ${L.rel(L.socialDir(kind, slug))}_`
+      );
+    }
+    if (state.images.request) {
+      out.push(`**D'autres images sont demandées** : « ${state.images.request.text || 'sans précision'} »`);
+    }
+    out.push('');
+  }
+
+  const pubSet = L.latestSet(state.publications);
+  if (pubSet || state.publications.request) {
+    out.push('## Publications');
+    if (pubSet) {
+      for (const channel of L.CHANNEL_KEYS) {
+        out.push(
+          `- ${L.CHANNELS[channel].label} : ${plural((pubSet[channel] ?? []).length, L.CHANNELS[channel].unit)}`
+        );
+      }
+      out.push(`_série ${pubSet.n}, écrite dans ${L.rel(L.publicationsPath(kind, slug))}_`);
+    }
+    if (state.publications.request) {
+      out.push(`**D'autres publications sont demandées** : « ${state.publications.request.text || 'sans précision'} »`);
+    }
+    out.push('');
+  }
+
   out.push('## À faire');
   if (pending.final) {
     out.push(
       `- rendu final demandé → \`${cliPath} render ${kind} ${slug} final\` (4K, contrôle qualité, copie web), puis copier le fichier hors du dépôt et donner son chemin`
+    );
+    out.push(
+      `- puis les publications : écrire \`${L.rel(L.publicationsPath(kind, slug))}\` (\`${cliPath} publications ${kind} ${slug} --init\` en donne la forme) et \`${cliPath} publications ${kind} ${slug}\``
     );
   }
   if (pending.comments || (open.length && !pending.final)) {
@@ -575,23 +623,35 @@ const read = () => {
       `- refaire la musique${state.music.request?.text ? ` (« ${state.music.request.text} »)` : ''} → reprendre \`${L.rel(M.intentPath(kind, slug))}\`, \`${cliPath} music ${kind} ${slug}\`, remettre la ligne MUSIC dans plan.ts, puis \`${cliPath} render ${kind} ${slug} draft\``
     );
   }
-  if (pending.answers) {
+  if (pending.images) {
     out.push(
-      `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; puis \`${cliPath} render ${kind} ${slug} draft\``
+      `- refaire les images${state.images.request?.text ? ` (« ${state.images.request.text} »)` : ''} → reprendre \`${L.rel(path.join(L.videoDir(kind, slug), 'social.tsx'))}\`, puis \`${cliPath} images ${kind} ${slug}\``
     );
   }
-  if (!pending.final && !pending.comments && !pending.answers && !pending.music && !open.length) {
+  if (pending.publications) {
+    out.push(
+      `- réécrire les publications${state.publications.request?.text ? ` (« ${state.publications.request.text} »)` : ''} → reprendre \`${L.rel(L.publicationsPath(kind, slug))}\`, puis \`${cliPath} publications ${kind} ${slug}\``
+    );
+  }
+  if (pending.answers) {
+    out.push(
+      `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; puis les images (\`social.tsx\` puis \`${cliPath} images ${kind} ${slug}\`) et \`${cliPath} render ${kind} ${slug} draft\``
+    );
+  }
+  if (!Object.values(pending).some(Boolean) && !open.length) {
     out.push('- rien en attente');
   }
   console.log(out.join('\n'));
 
-  if (pending.answers || pending.comments || pending.final || pending.music) {
+  if (Object.values(pending).some(Boolean)) {
     L.updateState(kind, slug, (s) => {
-      if (s.pending.final) L.journal(s, 'Claude prépare le rendu final');
+      if (s.pending.final) L.journal(s, 'Claude prépare le rendu final et les publications');
       else if (s.pending.comments) L.journal(s, `Claude traite ${plural(open.length, 'commentaire')}`);
       else if (s.pending.music) L.journal(s, 'Claude reprend la musique');
+      else if (s.pending.images) L.journal(s, 'Claude reprend les images de contexte');
+      else if (s.pending.publications) L.journal(s, 'Claude réécrit les publications');
       else if (s.pending.answers) L.journal(s, 'Claude a lu le brief et se met au travail');
-      s.pending = {answers: false, comments: false, final: false, music: false};
+      for (const key of Object.keys(s.pending)) s.pending[key] = false;
       if (s.phase !== 'working') s.phase = 'working';
     });
   }
@@ -923,7 +983,7 @@ const render = async () => {
     process.exit(1);
   }
   console.log(
-    `✓ finale : ${L.rel(path.join(out, web))} (${meta.width}×${meta.height}, ${meta.duration?.toFixed(1)} s)\n${qa.output}\n→ copier le fichier hors du dépôt et donner son chemin à l'utilisateur`
+    `✓ finale : ${L.rel(path.join(out, web))} (${meta.width}×${meta.height}, ${meta.duration?.toFixed(1)} s)\n${qa.output}\n→ copier le fichier hors du dépôt et donner son chemin à l'utilisateur\n→ puis les publications, demandées par le même clic : \`${cliPath} publications ${kind} ${slug} --init\`, écrire ${L.rel(L.publicationsPath(kind, slug))}, puis \`${cliPath} publications ${kind} ${slug}\``
   );
 };
 
@@ -1066,6 +1126,201 @@ const music = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// images : les images de contexte, composées sur le montage
+// ---------------------------------------------------------------------------
+/**
+ * Trois propositions, trois formats, neuf fichiers — l'image qui accompagne la vidéo
+ * quand elle est postée, et qui tient debout toute seule quand elle ne l'est pas.
+ *
+ * La composition est écrite dans `videos/<slug>/social.tsx`, comme le montage l'est dans
+ * `plan.ts` : le socle n'en rend que les `<Still>`. Chaque format est **recomposé**, pas
+ * recadré — une miniature YouTube est lue à 210 px de large dans un fil.
+ *
+ * Les séries s'empilent : la précédente reste dans la page pour comparer.
+ */
+const images = () => {
+  const {kind, slug} = target();
+  const state = L.readState(kind, slug);
+  if (!state) die(`pas de suivi pour ${kind}/${slug}`);
+  const source = path.join(L.videoDir(kind, slug), 'social.tsx');
+  if (!fs.existsSync(source)) {
+    die(`pas de ${L.rel(source)} — les images de contexte se composent là, comme le montage dans plan.ts`, 1);
+  }
+
+  const note = typeof flags.note === 'string' ? flags.note.trim() : (state.images.request?.text ?? '');
+  const n = L.nextSetNumber(state.images);
+  L.updateState(kind, slug, (s) => {
+    s.phase = 'working';
+    L.journal(s, `Rendu des images de contexte (série ${n})`);
+  });
+
+  const result = spawnSync('node', ['scripts/render-social.mjs', slug, '--json'], {
+    cwd: L.socleDir(kind),
+    encoding: 'utf8',
+  });
+  const line = (result.stdout ?? '').trim().split('\n').pop() ?? '';
+  let rendered = null;
+  try {
+    rendered = JSON.parse(line);
+  } catch {
+    /* pas de JSON */
+  }
+  if (!rendered || rendered.refused || result.status !== 0) {
+    const why = rendered?.refused ?? result.stderr?.trim() ?? result.stdout?.trim() ?? 'raison inconnue';
+    L.updateState(kind, slug, (s) => {
+      s.phase = state.final ? 'done' : state.drafts.length ? 'review' : 'working';
+      L.journal(s, `Les images n'ont pas pu être rendues — ${why.split('\n')[0]}`);
+    });
+    die(`les images n'ont pas pu être rendues :\n${why}`, 1);
+  }
+
+  // Une proposition, ses fichiers : la page range par proposition, le socle rend par image.
+  const items = [];
+  for (const image of rendered.images) {
+    let item = items.find((i) => i.key === image.key);
+    if (!item) {
+      item = {key: image.key, title: image.title, note: image.note, files: {}};
+      items.push(item);
+    }
+    item.files[image.format] = image.file;
+  }
+
+  L.updateState(kind, slug, (s) => {
+    s.images.sets.push({n, at: L.now(), note, items});
+    s.images.request = null;
+    s.pending.images = false;
+    s.phase = s.final ? 'done' : s.drafts.length ? 'review' : 'working';
+    L.journal(
+      s,
+      `Images de contexte ${n} — ${plural(items.length, 'proposition')} × ${plural(L.IMAGE_FORMAT_KEYS.length, 'format')}${note ? ` — « ${note} »` : ''}`
+    );
+  });
+
+  console.log(`✓ série ${n} : ${rendered.images.length} images dans ${L.rel(L.socialDir(kind, slug))}`);
+  for (const item of items) {
+    console.log(`   ${item.key} · ${item.title.padEnd(20)} ${Object.keys(item.files).join(', ')}`);
+  }
+  console.log(`\n   la page les montre : ${L.pageUrl(kind, slug)}`);
+};
+
+// ---------------------------------------------------------------------------
+// publications : ce qu'on publiera avec la vidéo
+// ---------------------------------------------------------------------------
+/**
+ * Cinq posts LinkedIn et cinq contenus YouTube, écrits à la finale à partir du brief, du
+ * montage et des images. Le texte vit dans `videos/<slug>/publications.json` — comme
+ * l'intention de la musique, c'est un fichier qu'on relit et qu'on réécrit ; cette
+ * commande le valide et le publie dans la page.
+ *
+ *   --init   écrire le squelette (cinq entrées par réseau) et s'arrêter là
+ */
+const blankPublication = () => ({angle: '', title: '', body: '', tags: [], media: null, note: ''});
+
+/** Le média qu'un post emporte : la vidéo, une des images rendues, ou rien. */
+const mediaOf = (media, where, state) => {
+  if (media == null) return null;
+  const type = String(media.kind ?? '');
+  if (type === 'video') return {kind: 'video'};
+  if (type !== 'image') throw new Error(`${where} : media.kind doit être « video », « image », ou media absent`);
+  const format = String(media.format ?? '').trim();
+  if (!L.isImageFormat(format)) {
+    throw new Error(`${where} : format inconnu « ${format} » — ${L.IMAGE_FORMAT_KEYS.join(', ')}`);
+  }
+  const key = String(media.key ?? '').trim();
+  const item = L.latestSet(state.images)?.items.find((i) => i.key === key);
+  if (!item) throw new Error(`${where} : aucune proposition « ${key} » dans les images rendues`);
+  return {kind: 'image', key, format, file: item.files[format], title: item.title};
+};
+
+const readPublications = (kind, slug, state) => {
+  const file = L.publicationsPath(kind, slug);
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new Error(`pas de ${L.rel(file)} — \`${cliPath} publications ${kind} ${slug} --init\` en donne la forme`, {
+        cause: error,
+      });
+    }
+    throw new Error(`${L.rel(file)} n'est pas du JSON valide : ${error.message}`, {cause: error});
+  }
+  const set = {};
+  for (const channel of L.CHANNEL_KEYS) {
+    const items = raw[channel];
+    if (!Array.isArray(items) || !items.length) {
+      throw new Error(`${L.rel(file)} : la liste « ${channel} » manque ou est vide`);
+    }
+    set[channel] = items.map((item, index) => {
+      const where = `${channel}[${index + 1}]`;
+      const angle = String(item.angle ?? '').trim();
+      const title = String(item.title ?? '').trim();
+      const body = String(item.body ?? '').trim();
+      if (!angle) throw new Error(`${where} : « angle » manque — c'est ce que la pilule affiche`);
+      if (!title && !body) throw new Error(`${where} : ni titre ni texte`);
+      return {
+        angle,
+        title,
+        body,
+        tags: (Array.isArray(item.tags) ? item.tags : []).map((tag) => String(tag).trim()).filter(Boolean),
+        media: mediaOf(item.media, where, state),
+        note: String(item.note ?? '').trim(),
+      };
+    });
+  }
+  return set;
+};
+
+const publications = () => {
+  const {kind, slug} = target();
+  const state = L.readState(kind, slug);
+  if (!state) die(`pas de suivi pour ${kind}/${slug}`);
+  const file = L.publicationsPath(kind, slug);
+
+  if (flags.init) {
+    if (fs.existsSync(file) && !flags.force) die(`${L.rel(file)} existe déjà — --force pour l'écraser`, 1);
+    const blank = Object.fromEntries(L.CHANNEL_KEYS.map((c) => [c, Array.from({length: 5}, blankPublication)]));
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, `${JSON.stringify(blank, null, 2)}\n`);
+    console.log(`== le squelette des publications : ${L.rel(file)}`);
+    console.log('   angle  la pilule : « Le lancement », « Le cas client »…');
+    console.log('   title  le titre (YouTube) — facultatif sur LinkedIn');
+    console.log('   body   le texte du post, ou la description');
+    console.log('   tags   les hashtags LinkedIn, les mots-clés YouTube');
+    console.log('   media  {"kind":"video"} · {"kind":"image","key":"a","format":"youtube"} · null');
+    console.log('   note   ce qui aide à décider : « à publier une semaine après »');
+    console.log(`\n   puis  ${cliPath} publications ${kind} ${slug}`);
+    return;
+  }
+
+  let set;
+  try {
+    set = readPublications(kind, slug, state);
+  } catch (error) {
+    die(error.message, 1);
+  }
+
+  const note = typeof flags.note === 'string' ? flags.note.trim() : (state.publications.request?.text ?? '');
+  const n = L.nextSetNumber(state.publications);
+  L.updateState(kind, slug, (s) => {
+    s.publications.sets.push({n, at: L.now(), note, ...set});
+    s.publications.request = null;
+    s.pending.publications = false;
+    if (s.final) s.phase = 'done';
+    L.journal(
+      s,
+      `Publications ${n} — ${L.CHANNEL_KEYS.map((c) => plural(set[c].length, L.CHANNELS[c].unit)).join(', ')}${note ? ` — « ${note} »` : ''}`
+    );
+  });
+
+  console.log(`✓ série ${n} publiée dans la page`);
+  for (const channel of L.CHANNEL_KEYS) {
+    console.log(`   ${L.CHANNELS[channel].label.padEnd(9)} ${plural(set[channel].length, L.CHANNELS[channel].unit)}`);
+  }
+  console.log(`\n   la page les montre : ${L.pageUrl(kind, slug)}`);
+};
+
 const commands = {
   start,
   list,
@@ -1079,6 +1334,8 @@ const commands = {
   phase,
   resolve,
   music,
+  images,
+  publications,
   render,
 };
 if (!command || !Object.hasOwn(commands, command)) usage();

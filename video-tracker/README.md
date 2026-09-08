@@ -37,9 +37,22 @@ Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la lis
 
 ```
  brief ──▶ working ──▶ review ──▶ working ──▶ review … ──▶ working ──▶ done
- (questions   (loader,    (brouillon,   (Claude      (brouillon    (rendu 4K,   (finale)
-  + médias)    journal)    commentaires) corrige)      n+1)          QA)
+ (questions   (loader,    (brouillon,   (Claude      (brouillon    (rendu 4K,   (finale
+  + médias)    journal)    commentaires, corrige)      n+1)          publications) + publications)
+                           images)
 ```
+
+La page est rangée en **six sections**, dans un sommaire à gauche — chacune dit son état
+sans qu'on l'ouvre, et la section courante reste dans l'adresse (`#images`) :
+
+| Section          | Ce qu'elle porte                                           |
+| ---------------- | ---------------------------------------------------------- |
+| La vidéo         | le brouillon (ou la finale), les repères, les commentaires |
+| La musique       | la piste en place et les précédentes                       |
+| Les images       | 3 propositions × 3 formats, à commenter comme la musique   |
+| Les publications | 5 posts LinkedIn et 5 contenus YouTube, à la finale        |
+| Le brief         | les réponses et les médias déposés                         |
+| Le journal       | ce que Claude a fait, étape par étape                      |
 
 1. **Brief** — les questions dépendent du genre (`questions.mjs`), dont la case « une
    musique de fond ? », cochée par défaut ; les médias
@@ -56,7 +69,14 @@ Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la lis
    « Traiter les commentaires » et « rendre la version finale en 4K » écrivent aussi un
    événement.
 4. **Finale** — rendue à `--scale=2`, contrôlée par `npm run qa`, copiée en
-   `final_web.mp4` (BT.709, `+faststart`).
+   `final_web.mp4` (BT.709, `+faststart`). Le **même clic** demande les publications :
+   Claude écrit `videos/<slug>/publications.json` — cinq posts LinkedIn, cinq contenus
+   YouTube, chacun disant quel média il emporte — et `cli publications` les publie.
+
+Les **images de contexte** arrivent avec le premier brouillon : trois propositions
+composées dans `videos/<slug>/social.tsx` et rendues dans les trois formats
+(`cli images`). La carte les propose comme la musique — on dit ce qui ne va pas, Claude
+les refait. Elles ne sont pas refaites au rendu final.
 
 ## Côté Claude
 
@@ -69,6 +89,9 @@ node video-tracker/cli.mjs read marketing <dossier>   # le brief, les médias, l
 node video-tracker/cli.mjs status marketing <dossier> "Reconstitution de l'écran ARC…"
 node video-tracker/cli.mjs music marketing <dossier> --init          # l'intention de la musique → videos/<dossier>/music.json
 node video-tracker/cli.mjs music marketing <dossier>                # la compose sur le montage, et imprime la ligne pour plan.ts
+node video-tracker/cli.mjs images marketing <dossier>                # rend les 9 images depuis social.tsx et les met dans la page
+node video-tracker/cli.mjs publications marketing <dossier> --init   # le squelette → videos/<dossier>/publications.json
+node video-tracker/cli.mjs publications marketing <dossier>          # le valide et le publie dans la page
 node video-tracker/cli.mjs render marketing <dossier> draft          # numérote, suit la progression, passe la page en relecture
 node video-tracker/cli.mjs resolve marketing <dossier> <id> --reply="pilule déplacée sous le tableau"
 node video-tracker/cli.mjs render marketing <dossier> final          # 4K + QA + copie web → phase « done »
@@ -82,6 +105,10 @@ la vidéo. L'intention (l'ambiance d'ensemble, une ligne par chapitre) est dans
 `videos/<dossier>/music.json` ; les pistes, numérotées, dans `public/<dossier>/music/`.
 Il faut `ELEVENLABS_API_KEY` dans le `.env` de la racine. Le rendu refuse une finale dont
 le plan ignore la dernière piste composée.
+
+Les images sont **recomposées** par format, jamais recadrées : une miniature YouTube est
+lue à 210 px de large dans un fil. Les publications sont du texte — Claude les écrit, le
+CLI ne fait que les valider (angle, titre ou corps, média existant) et les publier.
 
 L'état d'une vidéo vit avec elle, hors git, dans `videos/<dossier>/tracker/` :
 `state.json` (la page), `progress.json` (la progression du rendu, volatile et tenue à

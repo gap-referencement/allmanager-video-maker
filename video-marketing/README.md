@@ -49,6 +49,7 @@ npm run prune                        # les dossiers de videos/ jamais sortis du 
 npm run draft -- ma-video videos/ma-video/out/draft.mp4
 npm run final -- ma-video videos/ma-video/out/final.mp4
 npm run qa -- ma-video final         # durée, noir, blanc, figé, son (celui du plan) + planches-contact
+npm run social -- ma-video           # les images de contexte : 3 propositions × 3 formats
 ```
 
 ## Les trois choses que le socle sait faire
@@ -114,6 +115,26 @@ export const PLAN: MarketingPlan = {fps: FPS, output: OUTPUT, budget: KIND, time
 `<MarketingVideo>` la pose hors des `Sequence` : fondu d'entrée sous l'ouverture, fondu
 de sortie qui s'achève sur le dernier frame. Elle sort à −18 LUFS et ne boucle jamais.
 Sans `MUSIC`, le rendu est muet et `npm run qa` l'attend muet.
+
+## Les images de contexte
+
+Trois propositions, chacune composée dans **trois formats** — LinkedIn 1200 × 630, mobile
+1080 × 1920, miniature YouTube 1280 × 720 : neuf fichiers, rendus par Remotion sur le même
+montage que la vidéo, dans la même charte. Ce sont eux qu'on poste avec elle, ou seuls.
+
+```bash
+npm run social -- ma-video           # les neuf PNG → public/ma-video/social/
+node video-tracker/cli.mjs images marketing ma-video   # …et la page de suivi les propose
+```
+
+La composition s'écrit dans `videos/ma-video/social.tsx`, comme le montage s'écrit dans
+`plan.ts` : trois `SocialProposition` (`key`, `title`, `note`, `Image`). Le socle n'en fait
+que des `<Still>` — `<slug>-social-a-linkedin` — et `<SocialFrame format>` donne la taille,
+le fond et la police.
+
+**Chaque format est recomposé, jamais recadré.** Une miniature YouTube est lue à 210 px de
+large dans un fil : elle porte moins de mots et plus gros que l'image LinkedIn, et le
+vertical redit le propos de haut en bas. `format` dit à la proposition lequel elle dessine.
 
 ## Le code
 

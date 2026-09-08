@@ -2,7 +2,35 @@
    `/`                : la liste des vidéos suivies
    `/<kind>/<slug>`   : le brief → le loader → la relecture (brouillons, commentaires) → la finale
    L'état vient du serveur (SSE) : la page ne garde rien d'autre que ce qui est en cours de saisie. */
-import {KINDS, PHASES, PHASE_LABEL, chapterAt, fmtSeconds, fmtTime, plural, slugify} from '/shared.mjs';
+import {
+  CHANNELS,
+  CHANNEL_KEYS,
+  IMAGE_FORMATS,
+  IMAGE_FORMAT_KEYS,
+  KINDS,
+  PHASES,
+  PHASE_LABEL,
+  chapterAt,
+  fmtSeconds,
+  fmtTime,
+  plural,
+  slugify,
+} from '/shared.mjs';
+
+/**
+ * Les six sections de la page, dans l'ordre du sommaire. Chacune tient dans une colonne
+ * de droite ; le sommaire dit son état sans qu'on ait à l'ouvrir, et la section courante
+ * reste dans l'adresse (`#images`) pour survivre à un rechargement.
+ */
+const SECTIONS = [
+  {key: 'video', label: 'La vidéo'},
+  {key: 'musique', label: 'La musique'},
+  {key: 'images', label: 'Les images'},
+  {key: 'publications', label: 'Les publications'},
+  {key: 'brief', label: 'Le brief'},
+  {key: 'journal', label: 'Le journal'},
+];
+const SECTION_KEYS = SECTIONS.map((s) => s.key);
 
 // ---- Petits outils --------------------------------------------------------
 const el = (tag, attrs = {}, ...children) => {
@@ -119,6 +147,7 @@ function video(kind, slug) {
   const api = (p, options) => request(`/api/${kind}/${slug}${p}`, options);
   const post = (p, body) => api(p, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body ?? {})});
   const fileUrl = (name) => `/files/${kind}/${slug}/out/${encodeURIComponent(name)}`;
+  const socialUrl = (name) => `/files/${kind}/${slug}/public/social/${encodeURIComponent(name)}`;
   const LOCAL_BRIEF = `tracker:${kind}/${slug}:brief`;
   /** Le fichier téléchargé porte le titre, pas l'identifiant du dossier. */
   const downloadName = () => slugify(S.title || slug) || slug;
@@ -131,7 +160,18 @@ function video(kind, slug) {
   let UNIT = 'chapitre';
   let shownRenders = -1;
   let shownTracks = -1;
-  const ui = {editBrief: false, selected: null, stamp: {t: 0, x: null, y: null}, confirmFinal: false, editing: null, track: null};
+  const ui = {
+    section: null,
+    editBrief: false,
+    selected: null,
+    stamp: {t: 0, x: null, y: null},
+    confirmFinal: false,
+    editing: null,
+    track: null,
+    imageFormat: IMAGE_FORMAT_KEYS[0],
+    imageSet: null,
+    channel: CHANNEL_KEYS[0],
+  };
   const dom = {};
 
   // -- les rendus : brouillons et finale
@@ -163,18 +203,108 @@ function video(kind, slug) {
     dom.banner = el('section', {class: 'card banner', hidden: true});
     dom.brief = el('section', {class: 'card', hidden: true});
     dom.form = buildForm();
-    dom.brief.append(el('h2', {text: 'Le brief'}), el('p', {class: 'hint', text: 'Répondez avec vos mots ; Claude fera le reste. Les médias et les liens se déposent dans la carte juste en dessous.'}), dom.form);
+    dom.answers = el('div', {class: 'answers'});
+    dom.editAnswers = el('button', {class: 'btn', type: 'button', text: 'Modifier les réponses', onclick: () => { ui.editBrief = true; paint(); }});
+    dom.answersNote = el('span', {class: 'note'});
+    dom.answered = el('div', {hidden: true}, dom.answers, el('div', {class: 'actions'}, dom.editAnswers, dom.answersNote));
+    dom.briefHint = el('p', {class: 'hint', text: 'Répondez avec vos mots ; Claude fera le reste. Les médias et les liens se déposent dans la carte juste en dessous.'});
+    dom.brief.append(el('h2', {text: 'Le brief'}), dom.briefHint, dom.form, dom.answered);
 
     dom.stage = buildStage();
     dom.commentsCard = el('section', {class: 'card', hidden: true});
     dom.musicCard = buildMusic();
+    dom.imagesCard = buildImages();
+    dom.publicationsCard = buildPublications();
     dom.finalCard = el('section', {class: 'card final-card', hidden: true});
     dom.media = buildMedia();
     dom.journal = el('section', {class: 'card', hidden: true});
 
-    app.append(
-      el('main', {class: 'wrap'}, dom.banner, dom.stage, dom.brief, dom.commentsCard, dom.musicCard, dom.finalCard, dom.media, dom.journal)
-    );
+    dom.rail = el('nav', {class: 'rail'});
+    dom.sections = el('div', {class: 'sections'},
+      dom.stage, dom.commentsCard, dom.finalCard, dom.musicCard, dom.imagesCard, dom.publicationsCard, dom.brief, dom.media, dom.journal);
+    app.append(el('main', {class: 'wrap'}, dom.banner, el('div', {class: 'two'}, dom.rail, dom.sections)));
+  };
+
+  // ---- Le sommaire ----------------------------------------------------------
+  /** Ce que chaque section porte, dit en toutes lettres : on ne l'ouvre que si on veut. */
+  const sectionState = (key) => {
+    switch (key) {
+      case 'video': {
+        if (S.final) return {sub: `Finale ${S.final.scale === 2 ? '4K' : 'rendue'}${S.final.qa?.ok ? ' · contrôle passé' : ''}`};
+        const draft = S.drafts[S.drafts.length - 1];
+        if (!draft) return {sub: 'pas encore de brouillon', off: true};
+        const open = openComments().length;
+        return {sub: `Brouillon ${draft.n}${open ? ` · ${plural(open, 'commentaire')}` : ''}`};
+      }
+      case 'musique': {
+        if (S.answers && S.answers.music === false) return {sub: "le brief n'en veut pas", off: true};
+        const track = musicTracks()[musicTracks().length - 1];
+        return track ? {sub: `Musique ${track.n}`} : {sub: 'pas encore composée', off: true};
+      }
+      case 'images': {
+        const set = latestImages();
+        if (!set) return {sub: 'avec le premier brouillon', off: true};
+        return {sub: `${plural(set.items.length, 'proposition')} · ${plural(set.items.length * IMAGE_FORMAT_KEYS.length, 'fichier')}`};
+      }
+      case 'publications': {
+        const set = latestPublications();
+        if (!set) return {sub: 'à la finale', off: true};
+        return {sub: CHANNEL_KEYS.map((c) => `${(set[c] ?? []).length} ${CHANNELS[c].label}`).join(' · ')};
+      }
+      case 'brief': {
+        if (!S.answers) return {sub: 'à remplir'};
+        const media = S.media.length + S.links.length;
+        return {sub: `${plural(Object.keys(S.answers).length, 'réponse')}${media ? ` · ${plural(media, 'média')}` : ''}`};
+      }
+      default:
+        return {sub: plural(S.journal.length, 'étape'), off: true};
+    }
+  };
+
+  /** La section ouverte : celle qu'on a choisie, sinon le brief tant qu'il n'est pas envoyé. */
+  const currentSection = () => {
+    if (ui.section && SECTION_KEYS.includes(ui.section)) return ui.section;
+    return S.phase === 'brief' ? 'brief' : 'video';
+  };
+
+  const goTo = (key) => {
+    ui.section = key;
+    history.replaceState(null, '', `#${key}`);
+    paint();
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const paintRail = () => {
+    const current = currentSection();
+    fill(dom.rail, SECTIONS.map(({key, label}) => {
+      const {sub, off} = sectionState(key);
+      return el('button', {
+        class: `item${key === current ? ' on' : off ? ' off' : ''}`,
+        type: 'button',
+        'aria-current': key === current ? 'true' : null,
+        onclick: () => goTo(key),
+      }, el('b', {text: label}), el('small', {text: sub}));
+    }));
+  };
+
+  /**
+   * Une section = les cartes qu'elle porte ; les autres restent montées, mais cachées.
+   * Les médias sont dans deux sections : avec le brief, parce qu'ils en font partie, et
+   * avec la vidéo, parce que c'est en la regardant qu'on se rappelle en avoir oublié un.
+   */
+  const SECTION_CARDS = () => ({
+    video: [dom.stage, dom.commentsCard, dom.finalCard, dom.media],
+    musique: [dom.musicCard],
+    images: [dom.imagesCard],
+    publications: [dom.publicationsCard],
+    brief: [dom.brief, dom.media],
+    journal: [dom.journal],
+  });
+
+  const paintSections = () => {
+    const cards = SECTION_CARDS();
+    const here = new Set(cards[currentSection()]);
+    for (const card of new Set(Object.values(cards).flat())) card.classList.toggle('away', !here.has(card));
   };
 
   // ---- Le brief -------------------------------------------------------------
@@ -253,6 +383,9 @@ function video(kind, slug) {
       const {slug: to} = await post('/answers', {answers: formValues()});
       try { localStorage.removeItem(LOCAL_BRIEF); } catch { /* sans importance */ }
       ui.editBrief = false;
+      // Le brief parti, la page repart sur sa section par défaut : la vidéo qui se fabrique.
+      ui.section = null;
+      history.replaceState(null, '', location.pathname);
       toast('Brief envoyé à Claude');
       if (to && to !== slug) return follow(to);
       window.scrollTo({top: 0, behavior: 'smooth'});
@@ -268,7 +401,8 @@ function video(kind, slug) {
     dom.mediaCount = el('span', {class: 'count', text: '0'});
     details.append(el('summary', {}, el('h2', {text: 'Références et médias'}), dom.mediaCount));
     const body = el('div', {class: 'media-body'});
-    body.append(el('p', {class: 'hint', text: HINTS.intro ?? ''}));
+    dom.mediaLate = el('p', {class: 'hint', hidden: true});
+    body.append(el('p', {class: 'hint', text: HINTS.intro ?? ''}), dom.mediaLate);
 
     const input = el('input', {type: 'file', multiple: true, hidden: true, onchange: () => { uploadAll([...input.files]); input.value = ''; }});
     const pick = el('label', {text: 'choisissez-les'});
@@ -327,6 +461,10 @@ function video(kind, slug) {
   const iconFor = (type) => (type.startsWith('video/') ? '🎬' : type === 'application/pdf' ? '📄' : type.startsWith('audio/') ? '🎵' : '📎');
   const paintMedia = () => {
     dom.mediaCount.textContent = String(S.media.length + S.links.length);
+    // Un oubli se rattrape : déposé après le premier brouillon, il part quand même à Claude.
+    dom.mediaLate.hidden = S.phase === 'brief';
+    dom.mediaLate.textContent =
+      "Vous pouvez encore en déposer : Claude est prévenu tout de suite, et le prendra au prochain brouillon. Dites dans un commentaire ce qu'il doit en faire.";
     dom.mediaList.replaceChildren();
     for (const m of S.media) {
       const thumb = el('div', {class: 'thumb'}, m.type.startsWith('image/') ? el('img', {src: m.url, alt: ''}) : iconFor(m.type));
@@ -372,9 +510,8 @@ function video(kind, slug) {
     dom.actionsNote = el('span', {class: 'note'});
     dom.process = el('button', {class: 'btn primary big', type: 'button', onclick: processComments});
     dom.final = el('button', {class: 'btn success big', type: 'button', onclick: askFinal});
-    dom.finalConfirm = el('button', {class: 'btn success big', type: 'button', hidden: true, text: 'Confirmer : lancer le rendu 4K (plusieurs minutes)', onclick: confirmFinal});
+    dom.finalConfirm = el('button', {class: 'btn success big', type: 'button', hidden: true, text: 'Confirmer : le rendu 4K et les publications (plusieurs minutes)', onclick: confirmFinal});
     dom.finalCancel = el('button', {class: 'btn ghost', type: 'button', hidden: true, text: 'Annuler', onclick: () => { ui.confirmFinal = false; paint(); }});
-    dom.editBrief = el('button', {class: 'btn ghost', type: 'button', text: 'Modifier le brief', onclick: () => { ui.editBrief = !ui.editBrief; paint(); if (ui.editBrief) dom.brief.scrollIntoView({behavior: 'smooth'}); }});
 
     section.append(
       el('div', {class: 'stage-head'}, dom.which, dom.switch),
@@ -383,7 +520,7 @@ function video(kind, slug) {
         el('div', {class: 'stamp'}, dom.stampTime, dom.stampChapter, dom.stampMarker, el('button', {class: 'btn ghost small', type: 'button', text: 'Prendre le temps actuel', onclick: () => { dom.video.pause(); ui.stamp = {t: dom.video.currentTime, x: null, y: null}; paintStamp(); }})),
         dom.text,
         el('div', {class: 'composer-actions'}, dom.addComment, el('span', {class: 'kbd', text: '⌘ ↵ pour envoyer'}))),
-      el('div', {class: 'actions'}, dom.process, dom.final, dom.finalConfirm, dom.finalCancel, dom.editBrief, dom.actionsNote)
+      el('div', {class: 'actions'}, dom.process, dom.final, dom.finalConfirm, dom.finalCancel, dom.actionsNote)
     );
 
     dom.video.addEventListener('loadedmetadata', () => {
@@ -408,6 +545,38 @@ function video(kind, slug) {
     dom.text.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') addComment(); });
     return section;
   };
+  /** Une réponse telle qu'elle se lit : le libellé de l'option, pas sa valeur. */
+  const answerLabel = (q, value) => {
+    if (value == null || String(value).trim() === '') return '';
+    if (q.type === 'radio') return q.options.find((o) => o.value === value)?.label ?? String(value);
+    if (q.type === 'checkbox') return value === false ? 'non' : (q.box ?? 'oui');
+    return String(value).trim();
+  };
+
+  const paintBrief = () => {
+    dom.brief.hidden = false;
+    // Sans réponses — un brief jamais envoyé, une vidéo reprise depuis son dossier — la
+    // section montre le formulaire : il n'y a rien d'autre à y lire.
+    const editing = !S.answers || S.phase === 'brief' || ui.editBrief;
+    dom.form.hidden = !editing;
+    dom.briefHint.hidden = !editing;
+    dom.answered.hidden = editing;
+    dom.cancelBrief.hidden = !S.answers;
+    dom.submitBrief.textContent = S.answeredAt ? 'Renvoyer le brief à Claude' : 'Envoyer à Claude';
+    if (editing) syncForm();
+    if (!S.answers) return;
+    fill(dom.answers, Q.map((q) => {
+      const label = answerLabel(q, S.answers[q.key]);
+      return label ? el('div', {class: 'answer'}, el('div', {class: 'label', text: q.label}), el('div', {class: 'value', text: label})) : null;
+    }));
+    dom.editAnswers.disabled = working();
+    dom.answersNote.textContent = working()
+      ? 'Claude travaille — attendez le brouillon pour le modifier.'
+      : S.answeredAt
+        ? `Envoyé ${relTime(S.answeredAt)}. Le modifier relance une fabrication.`
+        : '';
+  };
+
   const paintStamp = () => {
     const render = selectedRender()?.render;
     dom.stampTime.textContent = `⏱ ${fmtTime(ui.stamp.t)}`;
@@ -508,13 +677,13 @@ function video(kind, slug) {
     dom.finalConfirm.hidden = !ui.confirmFinal;
     dom.finalConfirm.disabled = false;
     dom.finalCancel.hidden = !ui.confirmFinal;
-    dom.editBrief.hidden = working();
-    dom.editBrief.textContent = ui.editBrief ? 'Fermer le brief' : 'Modifier le brief';
     dom.actionsNote.textContent = working()
       ? 'Claude travaille — ce que vous ajoutez maintenant partira avec le prochain traitement.'
-      : S.phase === 'done' && open
-        ? 'Des retouches sur la finale : Claude les traitera puis rendra un nouveau brouillon.'
-        : '';
+      : ui.confirmFinal
+        ? 'Claude rend la vidéo en 4K, la contrôle, puis écrit 5 posts LinkedIn et 5 contenus YouTube. Les images, elles, sont déjà faites.'
+        : S.phase === 'done' && open
+          ? 'Des retouches sur la finale : Claude les traitera puis rendra un nouveau brouillon.'
+          : '';
     paintStamp();
   };
 
@@ -653,6 +822,243 @@ function video(kind, slug) {
     return li;
   };
 
+  // ---- Les images de contexte -------------------------------------------------
+  // Trois propositions, trois formats : neuf fichiers rendus par Remotion sur le même
+  // montage que la vidéo. La bascule ne change que l'aperçu — ils existent tous. On les
+  // juge comme la musique : on dit ce qui ne va pas, Claude les refait.
+  const latestImages = () => S.images.sets[S.images.sets.length - 1] ?? null;
+  /** Une série qui arrive passe devant : on ne reste pas sur l'ancienne sans le vouloir. */
+  let shownImageSets = -1;
+  const shownImages = () => {
+    if (shownImageSets !== S.images.sets.length) {
+      shownImageSets = S.images.sets.length;
+      ui.imageSet = null;
+    }
+    return S.images.sets.find((set) => set.n === ui.imageSet) ?? latestImages();
+  };
+
+  const buildImages = () => {
+    const section = el('section', {class: 'card', hidden: true});
+    dom.imagesCount = el('span', {class: 'count'});
+    dom.imagesFormats = el('div', {class: 'switch'});
+    dom.imagesSets = el('div', {class: 'switch sets'});
+    dom.imagesTools = el('div', {class: 'formats'}, el('span', {class: 'inline-label', text: 'Format'}), dom.imagesFormats, dom.imagesSets);
+    dom.imagesList = el('div', {class: 'props'});
+    dom.imagesPath = el('div', {class: 'path'});
+    dom.imagesEmpty = el('p', {class: 'empty'});
+    dom.imagesText = el('textarea', {rows: 2, placeholder: "Ce qui ne va pas : « le titre de la A est trop long », « on ne voit pas le logo sur la C », « une avec le planning en portrait »…"});
+    dom.imagesAsk = el('button', {class: 'btn', type: 'button', text: "Demander d'autres images", onclick: askImages});
+    dom.imagesCopy = el('button', {class: 'btn ghost', type: 'button', text: 'Copier le chemin du dossier', onclick: () => navigator.clipboard?.writeText(dom.imagesPath.textContent).then(() => toast('Chemin copié'))});
+    dom.imagesNote = el('span', {class: 'note'});
+    dom.imagesActions = el('div', {class: 'actions'}, dom.imagesAsk, dom.imagesCopy, dom.imagesNote);
+    dom.imagesFoot = el('div', {class: 'ask'}, dom.imagesPath, dom.imagesText, dom.imagesActions);
+    section.append(
+      el('h2', {}, 'Les images', dom.imagesCount),
+      el('p', {class: 'hint', text: "Composées sur le montage, dans la charte du site. Chaque format est recomposé, jamais recadré : une miniature YouTube est lue à 210 px de large dans un fil."}),
+      dom.imagesEmpty,
+      dom.imagesTools,
+      dom.imagesList,
+      dom.imagesFoot
+    );
+    return section;
+  };
+
+  async function askImages() {
+    dom.imagesAsk.disabled = true;
+    try {
+      await post('/images', {text: dom.imagesText.value.trim()});
+      dom.imagesText.value = '';
+      toast("D'autres images demandées");
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      dom.imagesAsk.disabled = false;
+    }
+  }
+
+  const paintImages = () => {
+    const set = shownImages();
+    const has = Boolean(set);
+    dom.imagesCard.hidden = false;
+    dom.imagesEmpty.hidden = has;
+    dom.imagesEmpty.textContent = "Pas encore d'images : Claude les compose avec le premier brouillon, sur le même montage.";
+    for (const node of [dom.imagesTools, dom.imagesList, dom.imagesFoot]) node.hidden = !has;
+    dom.imagesCount.textContent = has
+      ? `${plural(set.items.length, 'proposition')} × ${plural(IMAGE_FORMAT_KEYS.length, 'format')}`
+      : 'pas encore';
+    dom.imagesCount.className = `count${has ? ' ok' : ''}`;
+    if (!has) return;
+
+    if (!IMAGE_FORMAT_KEYS.includes(ui.imageFormat)) ui.imageFormat = IMAGE_FORMAT_KEYS[0];
+    const format = ui.imageFormat;
+    const {width, height} = IMAGE_FORMATS[format];
+    fill(dom.imagesFormats, IMAGE_FORMAT_KEYS.map((key) =>
+      el('button', {
+        class: key === format ? 'on' : '',
+        type: 'button',
+        text: `${IMAGE_FORMATS[key].label} · ${IMAGE_FORMATS[key].width} × ${IMAGE_FORMATS[key].height}`,
+        onclick: () => { ui.imageFormat = key; paintImages(); },
+      })
+    ));
+    fill(dom.imagesSets, S.images.sets.length > 1
+      ? S.images.sets.map((item) => el('button', {
+          class: item.n === set.n ? 'on' : '',
+          type: 'button',
+          text: `Série ${item.n}`,
+          onclick: () => { ui.imageSet = item.n; paintImages(); },
+        }))
+      : null);
+
+    fill(dom.imagesList, set.items.map((item) => {
+      const file = item.files[format];
+      const url = file ? socialUrl(file) : null;
+      return el('div', {class: 'prop'},
+        url
+          ? el('a', {class: 'shot', href: url, target: '_blank', rel: 'noopener', title: 'Voir en grand', style: `aspect-ratio:${width} / ${height}`},
+              el('img', {src: url, alt: item.title, loading: 'lazy'}))
+          : el('div', {class: 'shot missing', style: `aspect-ratio:${width} / ${height}`, text: 'manquante'}),
+        el('div', {class: 'who'}, el('b', {text: `${item.key.toUpperCase()} · ${item.title}`})),
+        el('div', {class: 'why', text: item.note}),
+        url
+          ? el('div', {class: 'files'},
+              el('a', {href: url, target: '_blank', rel: 'noopener', text: 'Voir en grand'}),
+              el('a', {href: url, download: `${downloadName()}-${item.key}-${format}.png`, text: 'Télécharger'}),
+              el('span', {class: 'hint', text: `${width} × ${height}`}))
+          : null
+      );
+    }));
+
+    dom.imagesPath.textContent = `${KINDS[kind].dir}/public/${slug}/social/`;
+    dom.imagesAsk.disabled = working();
+    dom.imagesNote.textContent = working()
+      ? 'Claude travaille — votre demande partira avec le prochain traitement.'
+      : 'Claude les refait sur le même montage et remet les neuf ici.';
+  };
+
+  // ---- Les publications ---------------------------------------------------------
+  // Écrites à la finale, au même clic que le rendu 4K : cinq posts LinkedIn et cinq
+  // contenus YouTube, à partir du brief, du montage et des images. Elles se réécrivent
+  // sans toucher ni à la vidéo ni aux images.
+  const latestPublications = () => S.publications.sets[S.publications.sets.length - 1] ?? null;
+
+  const buildPublications = () => {
+    const section = el('section', {class: 'card', hidden: true});
+    dom.pubCount = el('span', {class: 'count'});
+    dom.pubTabs = el('div', {class: 'tabs2'});
+    dom.pubList = el('div', {class: 'posts'});
+    dom.pubEmpty = el('p', {class: 'empty'});
+    dom.pubText = el('textarea', {rows: 2, placeholder: "Ce qui ne va pas : « trop long », « on ne dit jamais ERP », « garde le 3 mais enlève les hashtags », « un post qui parle du prix »…"});
+    dom.pubAsk = el('button', {class: 'btn', type: 'button', text: "Demander d'autres publications", onclick: askPublications});
+    dom.pubNote = el('span', {class: 'note'});
+    dom.pubActions = el('div', {class: 'actions'}, dom.pubAsk, dom.pubNote);
+    dom.pubFoot = el('div', {class: 'ask'}, dom.pubText, dom.pubActions);
+    section.append(
+      el('h2', {}, 'Les publications', dom.pubCount),
+      el('p', {class: 'hint', text: 'Écrites à partir du brief, du montage et des images — chacune dit quel média elle emporte. À copier telles quelles, ou à faire réécrire.'}),
+      dom.pubEmpty,
+      dom.pubTabs,
+      dom.pubList,
+      dom.pubFoot
+    );
+    return section;
+  };
+
+  async function askPublications() {
+    dom.pubAsk.disabled = true;
+    try {
+      await post('/publications', {text: dom.pubText.value.trim()});
+      dom.pubText.value = '';
+      toast("D'autres publications demandées");
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      dom.pubAsk.disabled = false;
+    }
+  }
+
+  /** La hauteur maximale d'une vignette de publication. */
+  const THUMB_MAX = 200;
+
+  const copy = (text, said) => navigator.clipboard?.writeText(text).then(() => toast(said)).catch(() => toast('copie refusée par le navigateur', 'error'));
+
+  /** Le média qu'un post emporte : la vidéo finale, une des images, ou rien. */
+  const mediaOf = (media) => {
+    if (!media) return {node: el('div', {class: 'shot none', text: 'sans média'}), label: 'Pas de média'};
+    if (media.kind === 'video') {
+      const seconds = S.final?.duration ?? S.drafts[S.drafts.length - 1]?.duration;
+      return {
+        node: el('div', {class: 'shot video'}, el('span', {class: 'play'}), seconds ? el('span', {class: 'pill navy mono', text: fmtTime(seconds)}) : null),
+        label: `La vidéo${S.final?.width ? ` · ${S.final.width} × ${S.final.height}` : ''}`,
+      };
+    }
+    const {width, height} = IMAGE_FORMATS[media.format] ?? {width: 1200, height: 630};
+    const url = socialUrl(media.file);
+    // Une vignette verticale ferait trois fois la hauteur d'une horizontale : on la borne.
+    const shown = height > width ? `width:${Math.round((THUMB_MAX * width) / height)}px;` : '';
+    return {
+      node: el('a', {class: 'shot', href: url, target: '_blank', rel: 'noopener', style: `${shown}aspect-ratio:${width} / ${height}`}, el('img', {src: url, alt: media.title ?? '', loading: 'lazy'})),
+      label: `Image ${String(media.key).toUpperCase()} · ${width} × ${height}`,
+    };
+  };
+
+  const paintPublications = () => {
+    const set = latestPublications();
+    const has = Boolean(set);
+    dom.publicationsCard.hidden = false;
+    dom.pubEmpty.hidden = has;
+    dom.pubEmpty.textContent = 'Pas encore de publications : Claude les écrit au moment du rendu final, avec la vidéo et les images sous les yeux.';
+    for (const node of [dom.pubTabs, dom.pubList, dom.pubFoot]) node.hidden = !has;
+    const total = has ? CHANNEL_KEYS.reduce((n, c) => n + (set[c] ?? []).length, 0) : 0;
+    dom.pubCount.textContent = has ? plural(total, 'proposition') : 'à la finale';
+    dom.pubCount.className = `count${has ? ' ok' : ''}`;
+    if (!has) return;
+
+    if (!CHANNEL_KEYS.includes(ui.channel)) ui.channel = CHANNEL_KEYS[0];
+    const channel = ui.channel;
+    fill(dom.pubTabs, CHANNEL_KEYS.map((key) =>
+      el('button', {
+        class: key === channel ? 'on' : '',
+        type: 'button',
+        text: `${CHANNELS[key].label} · ${(set[key] ?? []).length}`,
+        onclick: () => { ui.channel = key; paintPublications(); },
+      })
+    ));
+
+    fill(dom.pubList, (set[channel] ?? []).map((item, index) => {
+      const media = mediaOf(item.media);
+      const full = [item.title, item.body].filter(Boolean).join('\n\n');
+      const tags = item.tags.map((tag) => (channel === 'linkedin' ? `#${tag.replace(/^#/, '')}` : tag));
+      return el('article', {class: 'post'},
+        el('div', {class: 'side'}, media.node, el('div', {class: 'cap', text: media.label})),
+        el('div', {},
+          el('div', {class: 'head'}, el('span', {class: 'pill navy', text: `${index + 1} · ${item.angle}`})),
+          item.title ? el('div', {class: 'post-title', text: item.title}) : null,
+          item.body ? el('div', {class: 'post-body', text: item.body}) : null,
+          tags.length
+            ? channel === 'linkedin'
+              ? el('div', {class: 'tags', text: tags.join(' ')})
+              : el('div', {class: 'chips'}, tags.map((tag) => el('span', {class: 'chip', text: tag})))
+            : null,
+          el('div', {class: 'foot'},
+            channel === 'youtube' && item.title
+              ? el('button', {class: 'btn small', type: 'button', text: 'Copier le titre', onclick: () => copy(item.title, 'Titre copié')})
+              : null,
+            item.body
+              ? el('button', {class: 'btn small', type: 'button', text: channel === 'youtube' ? 'Copier la description' : 'Copier le texte', onclick: () => copy(channel === 'youtube' ? item.body : full, 'Texte copié')})
+              : null,
+            tags.length ? el('button', {class: 'btn ghost small', type: 'button', text: 'Copier les mots-clés', onclick: () => copy(tags.join(channel === 'linkedin' ? ' ' : ', '), 'Mots-clés copiés')}) : null,
+            el('span', {class: 'note', text: [full ? `${full.length} signes` : null, item.note].filter(Boolean).join(' · ')})))
+      );
+    }));
+
+    dom.pubAsk.disabled = working();
+    dom.pubNote.textContent = working()
+      ? 'Claude travaille — votre demande partira avec le prochain traitement.'
+      : 'Claude les réécrit sans toucher à la vidéo ni aux images.';
+  };
+
   // ---- La finale ------------------------------------------------------------
   const paintFinal = () => {
     dom.finalCard.hidden = !S.final;
@@ -712,31 +1118,51 @@ function video(kind, slug) {
     document.title = `${name} — ${S.status} · All Manager`;
     paintSteps();
     paintBanner();
-    const showBrief = S.phase === 'brief' || ui.editBrief;
-    dom.brief.hidden = !showBrief;
-    dom.cancelBrief.hidden = S.phase === 'brief';
-    dom.submitBrief.textContent = S.answeredAt ? 'Renvoyer le brief à Claude' : 'Envoyer à Claude';
-    if (showBrief) syncForm();
+    paintRail();
+    paintSections();
+    paintBrief();
     paintStage();
     paintComments();
     paintMusic();
+    paintImages();
+    paintPublications();
     paintFinal();
     paintMedia();
     if (S.phase === 'brief' && !dom.media.dataset.touched) dom.media.open = true;
     paintJournal();
   };
 
+  /**
+   * L'état tel que la page le lit. Le serveur le normalise déjà, mais il peut tourner
+   * depuis avant une mise à jour du studio : un sac qui manque ne doit pas casser la page.
+   */
+  const adopt = (state) => ({
+    ...state,
+    music: state.music ?? {tracks: [], request: null},
+    images: state.images ?? {sets: [], request: null},
+    publications: state.publications ?? {sets: [], request: null},
+  });
+
   const follow = (to) => location.replace(`/${kind}/${to}`);
 
   const boot = async () => {
     const data = await api('/state');
     if (data.moved) return follow(data.moved);
-    S = data.state; P = data.progress; Q = data.questions; HINTS = data.mediaHints; LABEL = data.label; UNIT = data.unit;
+    S = adopt(data.state); P = data.progress; Q = data.questions; HINTS = data.mediaHints; LABEL = data.label; UNIT = data.unit;
     mount();
+    const wanted = location.hash.slice(1);
+    if (SECTION_KEYS.includes(wanted)) ui.section = wanted;
     dom.media.addEventListener('toggle', () => { dom.media.dataset.touched = '1'; });
     paint();
+    window.addEventListener('hashchange', () => {
+      const to = location.hash.slice(1);
+      if (SECTION_KEYS.includes(to) && to !== ui.section) {
+        ui.section = to;
+        paint();
+      }
+    });
     const stream = new EventSource(`/api/${kind}/${slug}/stream`);
-    stream.addEventListener('state', (e) => { S = JSON.parse(e.data); paint(); });
+    stream.addEventListener('state', (e) => { S = adopt(JSON.parse(e.data)); paint(); });
     stream.addEventListener('progress', (e) => { P = JSON.parse(e.data); paintBanner(); });
     stream.addEventListener('moved', (e) => { stream.close(); follow(JSON.parse(e.data).slug); });
     stream.onopen = () => { dom.conn.hidden = true; };

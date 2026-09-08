@@ -42,6 +42,33 @@ n'exporte pas `MUSIC` et le rendu est muet. Une piste composée n'est jouée que
 la déclare — `render` refuse une finale dont le plan ignore la dernière piste. La clé du
 service est `ELEVENLABS_API_KEY`, dans le `.env` de la racine.
 
+## Ce qui sort avec la vidéo — les images et les publications
+
+Une vidéo ne part jamais seule. **Trois images de contexte**, composées sur le même
+montage et dans la même charte, l'accompagnent — chacune dans trois formats (LinkedIn
+1200 × 630, mobile 1080 × 1920, miniature YouTube 1280 × 720), soit neuf fichiers. Chaque
+format est **recomposé**, jamais recadré : une miniature est lue à 210 px de large dans un
+fil, elle porte moins de mots et plus gros.
+
+```bash
+node video-tracker/cli.mjs images <kind> <slug>        # videos/<slug>/social.tsx → public/<slug>/social/
+```
+
+Elles arrivent avec le premier brouillon, et se corrigent comme la musique : l'utilisateur
+dit ce qui ne va pas, on refait les neuf.
+
+Le clic sur « rendre la version finale en 4K » demande **aussi les publications** : cinq
+posts LinkedIn et cinq contenus YouTube, écrits à partir du brief, du montage et des
+images, chacun disant quel média il emporte.
+
+```bash
+node video-tracker/cli.mjs publications <kind> <slug> --init   # le squelette → videos/<slug>/publications.json
+node video-tracker/cli.mjs publications <kind> <slug>          # le valide et le publie dans la page
+```
+
+On n'invente jamais un fait qu'on n'a pas — un témoignage, un chiffre, un lien : on laisse
+`[UN CROCHET EN MAJUSCULES]` que l'utilisateur remplira.
+
 ## Le code de l'ERP — `erp-source/`, en lecture seule
 
 Les libellés, les couleurs et la structure des écrans viennent du front, pas de l'œil.
