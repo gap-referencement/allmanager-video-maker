@@ -16,7 +16,7 @@ video-demo/
     animation/         comment ça bouge : ressorts, durées, temps de lecture, fondus
     montage/           la mécanique d'un montage : formats, scènes, cadrages, caméra, curseur, lint, FeaturePlan
     components/        les briques : video/ identity/ surfaces/ overlays/ text/ buttons/ focus/ sound/
-    audio/             le catalogue des musiques : trois ambiances, une par genre
+    audio/             MusicCue (une piste composée ou une du catalogue) + le catalogue du socle
   scripts/
     new-video.mjs      npm run new — une vidéo depuis le template
     plan-info.mjs      npm run plan — vérifier un plan sans rendre
@@ -62,9 +62,20 @@ données : `npm run plan -- ma-demo` le vérifie en quelques secondes, sans rien
 
 ## La musique
 
-Toute vidéo a une musique de fond, et `npm run qa` refuse un rendu muet. Le socle en tient
-trois, une ambiance par genre, dans `public/brand/music/` — normalisées au même niveau
-(−18 LUFS) pour qu'un seul réglage vaille pour toutes :
+La musique par défaut est **composée pour la vidéo**, sur son montage : chaque scène
+devient une tranche du morceau, et la piste fait la durée exacte de la vidéo. Elle vit
+dans `public/<slug>/music/`, hors git comme le reste de la vidéo.
+
+```bash
+node video-tracker/cli.mjs music demo ma-demo --init   # l'intention → videos/ma-demo/music.json
+node video-tracker/cli.mjs music demo ma-demo          # la piste, et la ligne à coller dans plan.ts
+```
+
+`export const MUSIC: MusicCue = {file: 'ma-demo/music/piste-1.mp3', duration: 83};` — et
+c'est tout. Sans clé ElevenLabs (`ELEVENLABS_API_KEY` dans le `.env` de la racine), on se
+rabat sur le catalogue du socle : trois ambiances, une par genre, dans
+`public/brand/music/` — normalisées au même niveau (−18 LUFS), comme les pistes
+composées, pour qu'un seul réglage vaille pour toutes :
 
 | Clé | Ambiance | Pour |
 |---|---|---|
@@ -74,7 +85,9 @@ trois, une ambiance par genre, dans `public/brand/music/` — normalisées au m�
 
 Une vidéo la choisit dans son `plan.ts` (`export const MUSIC: MusicCue = {track: 'minimal'}`) ;
 `<FeatureVideo>` la pose. Elle entre en fondu sous la carte-titre, boucle si la vidéo
-est plus longue qu'elle, et s'éteint avec le dernier frame. Avec une voix off,
+est plus longue qu'elle (une piste composée, elle, ne boucle jamais : elle fait déjà la
+bonne longueur), et s'éteint avec le dernier frame. Une vidéo **sans** musique
+n'exporte pas `MUSIC` du tout, et `npm run qa` l'attend alors muette. Avec une voix off,
 `duck: [{from, to}]` liste les fenêtres de parole : la musique y descend de 10 dB, et
 `assertTimeline` refuse une fenêtre hors de la vidéo.
 

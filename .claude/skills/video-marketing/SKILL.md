@@ -1,15 +1,15 @@
 ---
 name: video-marketing
-description: Créer ou reprendre une vidéo MARKETING All Manager (promotionnelle, motion design, sans son, dans la charte du site) dans le socle Remotion partagé `video-marketing/` du studio vidéo All Manager (dépôt `allmanager-video-maker`) — les écrans sont reconstitués en React d'après le code du front, jamais une capture montée. Couvre la page de suivi (brief, brouillons, commentaires, validation), le budget de durée déduit du nombre d'idées, les chapitres, la mise en avant de composants choisis, les assets hors ERP, le rendu et le contrôle. À utiliser dès que l'utilisateur dit "vidéo marketing", "vidéo promo", "vidéo promotionnelle", "spot", "une vidéo pour le site", "présentation All Manager", "reprendre la vidéo promo", ou "/video-marketing".
+description: Créer ou reprendre une vidéo MARKETING All Manager (promotionnelle, motion design, musique composée pour elle, dans la charte du site) dans le socle Remotion partagé `video-marketing/` du studio vidéo All Manager (dépôt `allmanager-video-maker`) — les écrans sont reconstitués en React d'après le code du front, jamais une capture montée. Couvre la page de suivi (brief, brouillons, commentaires, validation), le budget de durée déduit du nombre d'idées, les chapitres, la mise en avant de composants choisis, les assets hors ERP, le rendu et le contrôle. À utiliser dès que l'utilisateur dit "vidéo marketing", "vidéo promo", "vidéo promotionnelle", "spot", "une vidéo pour le site", "présentation All Manager", "reprendre la vidéo promo", ou "/video-marketing".
 ---
 
-# Skill : vidéo marketing All Manager (Remotion, motion design, sans son)
+# Skill : vidéo marketing All Manager (Remotion, motion design)
 
 Runbook d'une vidéo **marketing** All Manager : une vidéo promotionnelle en motion
-design, **sans son**, dans la charte du site. Le socle est `video-marketing/` à la
+design, **sans voix**, dans la charte du site. Le socle est `video-marketing/` à la
 racine du studio — **jamais un nouveau projet Remotion**, et jamais le socle des démos
-(`video-demo/`, skill `/video-demo`) qui, lui, montre une fonctionnalité avec
-musique et encarts.
+(`video-demo/`, skill `/video-demo`) qui, lui, montre une fonctionnalité pas à pas, avec
+ses encarts et son curseur.
 
 Un sujet peut arriver en argument (`/video-marketing les nouveautés 2026`) ou dans la
 phrase de l'utilisateur. Il est **facultatif et ne sert qu'à s'y retrouver** : **on ne
@@ -162,8 +162,10 @@ suivantes** — l'ancien continue de résoudre, mais le lien à donner est le no
   qu'aucune couleur ne s'écrit en dur : `npm run lint` refuse un hexadécimal, un
   `rgba()`, un `Math.random()`, un `Date.now()`, une `transition` CSS et un import
   croisé `erp` ↔ `brand`. Les couleurs propres à une page vont dans le `ink.ts` de sa vidéo.
-- **Sans son.** Pas de musique, pas de voix : `npm run qa` refuse une piste audio. Le
-  message doit se comprendre en lisant : un titre par chapitre, ses mots forts en gras.
+- **Jamais de voix, et le message se comprend sans le son** : un titre par chapitre, ses
+  mots forts en gras. La musique, quand la case du brief la demande, est **composée pour
+  la vidéo** sur son montage (section « La musique ») ; sans elle, `npm run qa` attend un
+  rendu muet.
 - **Le wording du kit** : vouvoyer, « All Manager » avec ses majuscules, les mots du
   métier (devis, commande, ARC, planning, pose, chantier, SAV), jamais un chiffre, un
   client, un témoignage inventés. Les mots de l'UI viennent des `translations.ts` du front.
@@ -277,6 +279,46 @@ montré à ~0,7× : texte ≥ 12,5 px.
 Pour plusieurs écrans à la fois, paralléliser : un agent par groupe d'écrans, avec le
 contrat (`layout.ts`, `events.ts`), les références et ces règles.
 
+## La musique — une fois le montage arrêté
+
+Elle n'est pas choisie dans un catalogue : elle est **composée pour la vidéo**, sur son
+montage. Chaque chapitre du plan devient une tranche du morceau, à la milliseconde : la
+musique change quand la vidéo change, et finit quand elle finit. Elle se compose **une
+fois le montage arrêté** (`npm run plan` passe), jamais avant.
+
+```bash
+node <STUDIO>/video-tracker/cli.mjs music marketing <slug> --init   # l'intention → videos/<slug>/music.json
+#   … y écrire une ligne par chapitre, en anglais
+node <STUDIO>/video-tracker/cli.mjs music marketing <slug>          # compose, met à −18 LUFS, imprime la ligne pour plan.ts
+```
+
+`music.json` est le seul texte à écrire : `styles` (l'ambiance d'ensemble), `avoid`, et
+une ligne par chapitre — ce que la musique fait à ce moment-là, pas ce que l'écran montre
+(« the pulse settles in », « warmer, held, the motif resolving »). Les **durées ne s'y
+écrivent pas** : elles sont relues du plan à chaque composition, donc un montage qui bouge
+donne une musique qui suit. `--dry` montre le découpage sans rien dépenser.
+
+Puis dans `plan.ts` :
+
+```ts
+import type {MusicCue} from '../../src/audio';
+export const MUSIC: MusicCue = {file: '<slug>/music/piste-1.mp3', duration: 111.5};
+export const PLAN: MarketingPlan = {fps: FPS, output: OUTPUT, budget: KIND, timeline: TIMELINE, music: MUSIC};
+```
+
+`render` refuse une **finale** dont le plan ignore la dernière piste composée : c'est le
+garde-fou contre la musique qu'on régénère et qu'on oublie de poser.
+
+**Quand l'utilisateur en redemande une autre** (événement `music` dans le flux) : lire son
+commentaire (`cli read`), le traduire dans `music.json` — c'est un réglage d'ambiance, pas
+un nouveau brief — recomposer, reposer la ligne dans `plan.ts`, et rendre un brouillon. La
+musique se juge dans la vidéo.
+
+**Si la case du brief est décochée**, la vidéo est muette : pas de `MUSIC` dans `PLAN`,
+`render` coupe le son et `npm run qa` attend un rendu muet. Sans clé
+`ELEVENLABS_API_KEY`, le dire à l'utilisateur — le socle marketing n'a pas de catalogue
+de repli, et une vidéo n'emprunte pas la musique d'une autre.
+
 ## 6. Rendre, puis contrôler
 
 Avec un suivi ouvert — le cas normal :
@@ -304,7 +346,8 @@ se copie hors du dépôt : `videos/` est ignoré.
 ## 7. Checklist avant de livrer
 
 - [ ] Le miroir `erp-source/` a été resynchronisé (`npm run erp:sync`) au moment de livrer.
-- [ ] La vidéo vit dans `video-marketing/videos/<slug>/` ; aucune capture montée ; aucun son.
+- [ ] La vidéo vit dans `video-marketing/videos/<slug>/` ; aucune capture montée ; aucune voix.
+- [ ] La musique demandée par le brief est composée sur CE montage, déclarée dans `MUSIC`, et c'est la dernière piste. Sans musique demandée : pas de `MUSIC`, rendu muet.
 - [ ] `git status` : aucun fichier suivi modifié — tout ce que la vidéo a demandé (écrans, animations, médias) vit dans `videos/<slug>/` et `public/<slug>/`.
 - [ ] Habillage = `src/brand` (site) ; écrans = `src/erp` (produit) ; jamais mélangés ; aucun hexadécimal hors de `palette.ts`, `theme.ts`, `ink.ts`.
 - [ ] `npm run plan` accepte le montage sans qu'aucun seuil ait bougé ; chaque geste est déclaré (`acts`).

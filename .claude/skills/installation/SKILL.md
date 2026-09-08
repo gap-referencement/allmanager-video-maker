@@ -147,7 +147,10 @@ plutôt que de laisser croire à un échec.
 Ce qu'on lui donne est **un fichier `.env`**, déjà rempli, préparé une fois pour toute
 l'équipe. Il porte la clé de lecture de l'App GitHub `allmanager-video-maker`, installée
 sur `gap-referencement/erp` avec la seule permission `contents: read` : elle n'ouvre que
-la lecture de ce dépôt, et elle a été créée pour être distribuée.
+la lecture de ce dépôt, et elle a été créée pour être distribuée. Il porte aussi
+`ELEVENLABS_API_KEY`, avec quoi la musique de chaque vidéo est composée sur son montage.
+Sans elle, tout marche sauf la musique : une démo se rabat sur le catalogue du socle, une
+vidéo marketing reste muette.
 
 Le poser à la racine du clone (à côté de `package.json`), puis :
 
@@ -173,6 +176,10 @@ Ce que répond `erp:sync`, et quoi en faire :
 | `erp-source/  <sha>  <date>` | c'est bon, l'étape est finie |
 | `Aucun accès au code de l'ERP n'est enregistré` | le `.env` n'est pas là, ou pas au bon nom (voir ci-dessus) |
 | une erreur GitHub `401` | la clé du `.env` a été révoquée — en redemander un à jour |
+
+Pour vérifier la clé de la musique, sans rien dépenser : `node video-tracker/cli.mjs music
+demo <slug> --dry` sur une vidéo existante montre le découpage ; c'est la commande sans
+`--dry` qui appelle le service.
 
 Qui préfère un accès individuel — révocable pour une seule personne — passe par
 `npm run erp:login` : il demande un *fine-grained token* (dépôt `gap-referencement/erp`,

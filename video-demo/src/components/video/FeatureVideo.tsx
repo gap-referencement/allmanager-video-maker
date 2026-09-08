@@ -21,7 +21,8 @@ import {Window} from '../surfaces/Window';
  * bouge pas, l'écran glisse derrière), l'écran reconstitué à l'échelle de la fenêtre,
  * les spotlights par-dessus, puis les puces et les encarts dans la bande au-dessus —
  * jamais sur l'écran. Les cartes sont déclarées après l'action : elles s'effacent et
- * naissent PAR-DESSUS l'écran. La musique couvre toute la vidéo, hors des Sequence.
+ * naissent PAR-DESSUS l'écran. La musique, quand le plan en déclare une, couvre toute
+ * la vidéo, hors des Sequence.
  *
  * `screen` est rendu en pixels de l'écran (`stage.screen`) : c'est là que vivent les
  * écrans reconstitués et le `<Cursor>`. `overlays` va dans la caméra, à l'échelle de
@@ -42,7 +43,7 @@ export const FeatureVideo: React.FC<{
   return (
     <AbsoluteFill>
       <Wallpaper />
-      <Music {...music} fadeOut={cards.outro - 1} />
+      {music ? <Music cue={music} fadeOut={cards.outro - 1} /> : null}
 
       <Sequence from={seconds(actionStart)} durationInFrames={seconds(action + cards.fade)}>
         <Window rect={stage.win}>

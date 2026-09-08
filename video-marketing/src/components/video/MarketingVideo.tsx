@@ -5,6 +5,7 @@ import type {MarketingPlan, Tone} from '../../montage';
 import {Callout} from '../overlays/Callout';
 import {Checklist} from '../overlays/Checklist';
 import {IconList} from '../overlays/IconList';
+import {Music} from '../sound/Music';
 import {Backdrop, ToneWipe} from '../surfaces/Backdrop';
 import {Headline} from '../text/Headline';
 import {ChapterStage, exitTail} from '../transitions/ChapterStage';
@@ -21,19 +22,21 @@ import {ChapterStage, exitTail} from '../transitions/ChapterStage';
  *
  * `chapters` associe à chaque nom de chapitre du plan ce qu'il montre : un composant
  * qui pose ses appareils (BrowserWindow, Phone), ses écrans, son curseur, ses
- * mouvements — aux instants de `EVENTS`.
+ * mouvements — aux instants de `EVENTS`. La musique, quand le plan en déclare une, vit
+ * hors des Sequence : elle couvre la vidéo entière.
  */
 export const MarketingVideo: React.FC<{plan: MarketingPlan; chapters: Record<string, React.ReactNode>}> = ({
   plan,
   chapters,
 }) => {
-  const {fps, timeline} = plan;
+  const {fps, timeline, music} = plan;
   const seconds = (value: number) => Math.round(value * fps);
   const toneAt = (t: number): Tone => timeline.tones.find((cue) => t >= cue.from && t < cue.to)?.tone ?? 'light';
 
   return (
     <AbsoluteFill>
       <Backdrop tones={timeline.tones} />
+      {music ? <Music cue={music} /> : null}
       {timeline.chapters.map((chapter) => {
         const content = chapters[chapter.name];
         if (content === undefined) {

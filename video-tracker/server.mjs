@@ -543,6 +543,27 @@ const ROUTES = {
     return {ok: true};
   },
 
+  /**
+   * Une autre musique : l'utilisateur dit ce qui ne va pas, Claude reprend l'intention
+   * (`videos/<slug>/music.json`), régénère et refait un brouillon — la musique se juge
+   * dans la vidéo, pas à côté.
+   */
+  'POST music': async (ctx) => {
+    const {kind, slug, state} = ctx;
+    if (!state.drafts.length) throw new HttpError(400, 'aucun brouillon : la musique se juge sur un brouillon');
+    notWhileWorking(state, 'vous pourrez redemander une musique');
+    const text = String((await body(ctx)).text ?? '').trim();
+    L.updateState(kind, slug, (s) => {
+      s.music.request = {text, at: L.now()};
+      s.phase = 'working';
+      s.pending.music = true;
+      L.journal(s, text ? `Autre musique demandée — « ${text} »` : 'Autre musique demandée');
+    });
+    L.writeProgress(kind, slug, null);
+    L.appendEvent(kind, slug, {type: 'music', note: text});
+    return {ok: true};
+  },
+
   'POST final': ({kind, slug, state}) => {
     if (!state.drafts.length) throw new HttpError(400, 'aucun brouillon à valider');
     notWhileWorking(state, 'vous pourrez demander la finale');

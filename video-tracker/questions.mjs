@@ -2,15 +2,17 @@
  * Les questions du brief, par genre de vidéo. La page les affiche, `cli.mjs read`
  * les relit avec leurs libellés.
  *
- * Le brief est court : ce que la vidéo raconte, et où elle sera publiée. Tout ce qui
- * se déduit — la durée, les écrans de l'ERP à reconstituer, le genre, la musique — est
- * décidé par Claude d'après cette liste, jamais demandé.
+ * Le brief est court : ce que la vidéo raconte, où elle sera publiée, et si elle a une
+ * musique. Tout ce qui se déduit — la durée, les écrans de l'ERP à reconstituer, le
+ * genre, l'ambiance de la musique — est décidé par Claude d'après cette liste, jamais
+ * demandé.
  *
  *   key          la clé dans state.answers
- *   type         text | textarea | radio
+ *   type         text | textarea | radio | checkbox
  *   required     bloque l'envoi tant qu'elle est vide
  *   placeholder  un vrai exemple, pas une consigne
  *   options      pour un radio : {value, label, hint}
+ *   box          pour une case à cocher : ce qui est écrit à côté d'elle
  */
 
 const PUBLISH = {
@@ -24,6 +26,19 @@ const PUBLISH = {
     {value: 'square', label: 'LinkedIn, fil Instagram', hint: 'Format carré.'},
     {value: 'portrait', label: 'Reels, Shorts, TikTok', hint: 'Format vertical.'},
   ],
+};
+
+/**
+ * La musique n'est pas choisie dans un catalogue : elle est composée pour la vidéo, sur
+ * son montage. La case dit seulement s'il en faut une — l'ambiance, c'est Claude.
+ */
+const MUSIC = {
+  key: 'music',
+  label: 'Une musique de fond ?',
+  hint: 'Elle est composée pour cette vidéo : elle épouse son rythme et s’éteint avec elle.',
+  type: 'checkbox',
+  default: true,
+  box: 'Oui, avec une musique',
 };
 
 const NOTES = {
@@ -56,6 +71,7 @@ export const QUESTIONS = {
         'Proposition commerciale (nouveau module)\nSuivi de commande et dossier client\nContrôle des ARC\nPlanification et suivi de chantier (nouveau planning)\nAnomalies et alertes\nRentabilité et statistiques\nApplication mobile\nCollecte des avis clients',
     },
     PUBLISH,
+    MUSIC,
     NOTES,
   ],
 
@@ -79,6 +95,7 @@ export const QUESTIONS = {
         'On ouvre l’ARC reçu du fournisseur\nOn écrit ses retours directement sur le PDF\nOn envoie la demande de correction\nLe fournisseur renvoie un ARC corrigé',
     },
     PUBLISH,
+    MUSIC,
     NOTES,
   ],
 };

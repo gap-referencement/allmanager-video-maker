@@ -41,7 +41,8 @@ Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la lis
   + médias)    journal)    commentaires) corrige)      n+1)          QA)
 ```
 
-1. **Brief** — les questions dépendent du genre (`questions.mjs`) ; les médias
+1. **Brief** — les questions dépendent du genre (`questions.mjs`), dont la case « une
+   musique de fond ? », cochée par défaut ; les médias
    se déposent dans la même page : _référence_ (→ `videos/<slug>/raw/`, jamais dans
    la vidéo) ou _à intégrer_ (→ `public/<slug>/`). Un lien YouTube / Loom / Vimeo est
    rapatrié dans `raw/` par `yt-dlp` s'il est installé. « Envoyer à Claude » écrit
@@ -50,8 +51,10 @@ Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la lis
    progression du rendu, le journal.
 3. **Relecture** — le brouillon se lit dans la page ; une pause + un clic sur l'image
    posent un repère (temps, chapitre du `plan.ts`, position) ; on écrit le
-   commentaire. « Traiter les commentaires » et « rendre la version finale en 4K »
-   écrivent un événement.
+   commentaire. La carte « La musique » fait entendre la piste du brouillon et les
+   précédentes : un commentaire et « Demander une autre musique » la font recomposer.
+   « Traiter les commentaires » et « rendre la version finale en 4K » écrivent aussi un
+   événement.
 4. **Finale** — rendue à `--scale=2`, contrôlée par `npm run qa`, copiée en
    `final_web.mp4` (BT.709, `+faststart`).
 
@@ -64,12 +67,21 @@ node video-tracker/cli.mjs list                       # les vidéos suivies : ti
 node video-tracker/cli.mjs events marketing <dossier> # ← à donner au Monitor (persistent: true) : une ligne ⚡ par demande
 node video-tracker/cli.mjs read marketing <dossier>   # le brief, les médias, les commentaires ouverts (acquitte la demande)
 node video-tracker/cli.mjs status marketing <dossier> "Reconstitution de l'écran ARC…"
+node video-tracker/cli.mjs music marketing <dossier> --init          # l'intention de la musique → videos/<dossier>/music.json
+node video-tracker/cli.mjs music marketing <dossier>                # la compose sur le montage, et imprime la ligne pour plan.ts
 node video-tracker/cli.mjs render marketing <dossier> draft          # numérote, suit la progression, passe la page en relecture
 node video-tracker/cli.mjs resolve marketing <dossier> <id> --reply="pilule déplacée sous le tableau"
 node video-tracker/cli.mjs render marketing <dossier> final          # 4K + QA + copie web → phase « done »
 node video-tracker/cli.mjs delete marketing <dossier> [--all]       # retire du suivi (--all : efface aussi les dossiers)
 node video-tracker/cli.mjs stop                       # refuse pendant une fabrication ou si une page est ouverte (--force)
 ```
+
+La musique est **composée pour la vidéo**, sur son montage : les chapitres du `plan.ts`
+deviennent les tranches du morceau, à la milliseconde, et la piste fait la durée exacte de
+la vidéo. L'intention (l'ambiance d'ensemble, une ligne par chapitre) est dans
+`videos/<dossier>/music.json` ; les pistes, numérotées, dans `public/<dossier>/music/`.
+Il faut `ELEVENLABS_API_KEY` dans le `.env` de la racine. Le rendu refuse une finale dont
+le plan ignore la dernière piste composée.
 
 L'état d'une vidéo vit avec elle, hors git, dans `videos/<dossier>/tracker/` :
 `state.json` (la page), `progress.json` (la progression du rendu, volatile et tenue à

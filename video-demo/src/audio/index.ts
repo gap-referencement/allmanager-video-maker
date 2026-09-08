@@ -4,7 +4,7 @@
  * importe depuis `'../../src/audio'`.
  *
  *   tracks.ts   TRACKS — trois ambiances, une par genre, normalisées et sous licence
- *   cue.ts      MusicCue — la piste choisie et son niveau
+ *   cue.ts      MusicCue — la piste choisie (du catalogue ou générée) et son niveau
  */
 export * from './cue';
 export * from './tracks';

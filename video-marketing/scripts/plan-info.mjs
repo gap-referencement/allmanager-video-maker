@@ -63,7 +63,7 @@ if (!plan) {
   fail(`videos/${slug}/plan.ts n'exporte pas PLAN`);
 }
 
-const {timeline, budget, fps, output} = plan;
+const {timeline, budget, music, fps, output} = plan;
 const info = {
   slug,
   fps,
@@ -78,6 +78,8 @@ const info = {
     iconLists: timeline.iconLists.length,
     acts: timeline.acts.length,
   },
+  /** Ce que `qa.mjs` et le suivi ont besoin de savoir : le rendu doit-il porter une piste audio. */
+  music: music ? {source: 'generated', file: music.file, duration: music.duration} : null,
 };
 
 if (json) {
@@ -99,7 +101,7 @@ if (json) {
     );
   }
   console.log(
-    `   ${info.counts.headlines} titres · ${info.counts.callouts} pilules · ${info.counts.checklists} listes à coches · ${info.counts.iconLists} listes d'arguments · ${info.counts.acts} gestes`
+    `   ${info.counts.headlines} titres · ${info.counts.callouts} pilules · ${info.counts.checklists} listes à coches · ${info.counts.iconLists} listes d'arguments · ${info.counts.acts} gestes · ${music ? `musique générée (${music.file})` : 'muette'}`
   );
   console.log('✓ montage accepté (assertTimeline)');
 }

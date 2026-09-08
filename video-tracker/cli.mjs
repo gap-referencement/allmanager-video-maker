@@ -8,6 +8,7 @@
  *   node video-tracker/cli.mjs events  <kind> <slug>                suit les demandes de l'utilisateur — à donner au Monitor (persistent)
  *   node video-tracker/cli.mjs read    <kind> <slug> [--all]        le brief, les médias, les commentaires ouverts (et acquitte la demande)
  *   node video-tracker/cli.mjs status  <kind> <slug> "<texte>"      ce que Claude est en train de faire — affiché dans le loader
+ *   node video-tracker/cli.mjs music   <kind> <slug> [--init] [--dry] [--note="…"]  compose la musique sur le montage
  *   node video-tracker/cli.mjs render  <kind> <slug> draft|final [--scale=2] [--no-qa]
  *   node video-tracker/cli.mjs resolve <kind> <slug> <id…|all> [--reply="…"]
  *   node video-tracker/cli.mjs phase   <kind> <slug> brief|working|review|done ["<texte>"]
@@ -23,6 +24,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as L from './lib.mjs';
+import * as M from './music.mjs';
 import {QUESTIONS} from './questions.mjs';
 
 /** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
@@ -52,7 +54,8 @@ const usage = () =>
       '  events <kind> <slug>                   suivre les demandes (Monitor, persistent)',
       '  read <kind> <slug> [--all]             lire le brief / les commentaires ouverts',
       '  status <kind> <slug> "<texte>"         dire ce qui se passe',
-      '  render <kind> <slug> draft|final [--scale=2] [--no-qa]',
+      '  music <kind> <slug> [--init] [--dry] [--note="…"]   composer la musique sur le montage',
+      '  render <kind> <slug> draft|final [--scale=2] [--no-qa] [--no-music-check]',
       '  resolve <kind> <slug> <id…|all> [--reply="…"]',
       '  phase <kind> <slug> <phase> ["<texte>"]',
       '  delete <kind> <slug> [--all] [--force]   retirer une vidéo du suivi (--all : effacer aussi ses dossiers)',
@@ -365,6 +368,8 @@ const describeEvent = (event) => {
       return `⚡ ${kind}/${slug} — ${plural(event.count ?? 0, 'commentaire')} à traiter → ${read}`;
     case 'final':
       return `⚡ ${kind}/${slug} — vidéo validée, rendu final 4K demandé → ${read} puis ${cliPath} render ${kind} ${slug} final`;
+    case 'music':
+      return `⚡ ${kind}/${slug} — une autre musique est demandée${event.note ? ` : « ${event.note} »` : ''} → ${read}`;
     case 'media':
       return `⚡ ${kind}/${slug} — ${event.what} ajouté pendant la fabrication : ${event.name}${event.note ? ` — « ${event.note} »` : ''}`;
     default:
@@ -466,7 +471,13 @@ const read = () => {
       const value = state.answers[q.key];
       if (value == null || String(value).trim() === '') continue;
       const label =
-        q.type === 'radio' ? (q.options.find((o) => o.value === value)?.label ?? value) : String(value).trim();
+        q.type === 'radio'
+          ? (q.options.find((o) => o.value === value)?.label ?? value)
+          : q.type === 'checkbox'
+            ? value === false
+              ? 'non'
+              : 'oui'
+            : String(value).trim();
       out.push(`**${q.label}**`);
       out.push(
         label.includes('\n')
@@ -524,6 +535,30 @@ const read = () => {
     out.push('## Commentaires ouverts\n_aucun_\n');
   }
 
+  const track = state.music.tracks[state.music.tracks.length - 1] ?? null;
+  const wantsMusic = state.answers ? state.answers.music !== false : true;
+  if (state.answers || track || state.music.request) {
+    out.push('## Musique');
+    if (!wantsMusic) {
+      out.push('_le brief n’en veut pas : pas de `MUSIC` dans le plan, et le rendu doit rester muet_');
+    } else if (!track) {
+      out.push(
+        `_aucune piste composée — \`${cliPath} music ${kind} ${slug} --init\` écrit l'intention, puis la même commande sans \`--init\` compose_`
+      );
+    } else {
+      for (const t of state.music.tracks) {
+        out.push(
+          `- piste ${t.n} (${t.name})${t.n === track.n ? ' ← celle du plan' : ''} — ${String(t.at).slice(0, 16).replace('T', ' ')}${t.note ? ` — « ${t.note} »` : ''}`
+        );
+      }
+      out.push(`_l'intention qui les compose : ${L.rel(M.intentPath(kind, slug))}_`);
+    }
+    if (state.music.request) {
+      out.push(`**Une autre musique est demandée** : « ${state.music.request.text || 'sans précision'} »`);
+    }
+    out.push('');
+  }
+
   out.push('## À faire');
   if (pending.final) {
     out.push(
@@ -535,20 +570,28 @@ const read = () => {
       `- traiter chaque commentaire, puis \`${cliPath} resolve ${kind} ${slug} <id> --reply="ce qui a été fait"\`, et \`${cliPath} render ${kind} ${slug} draft\``
     );
   }
+  if (pending.music) {
+    out.push(
+      `- refaire la musique${state.music.request?.text ? ` (« ${state.music.request.text} »)` : ''} → reprendre \`${L.rel(M.intentPath(kind, slug))}\`, \`${cliPath} music ${kind} ${slug}\`, remettre la ligne MUSIC dans plan.ts, puis \`${cliPath} render ${kind} ${slug} draft\``
+    );
+  }
   if (pending.answers) {
     out.push(
       `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; puis \`${cliPath} render ${kind} ${slug} draft\``
     );
   }
-  if (!pending.final && !pending.comments && !pending.answers && !open.length) out.push('- rien en attente');
+  if (!pending.final && !pending.comments && !pending.answers && !pending.music && !open.length) {
+    out.push('- rien en attente');
+  }
   console.log(out.join('\n'));
 
-  if (pending.answers || pending.comments || pending.final) {
+  if (pending.answers || pending.comments || pending.final || pending.music) {
     L.updateState(kind, slug, (s) => {
       if (s.pending.final) L.journal(s, 'Claude prépare le rendu final');
       else if (s.pending.comments) L.journal(s, `Claude traite ${plural(open.length, 'commentaire')}`);
+      else if (s.pending.music) L.journal(s, 'Claude reprend la musique');
       else if (s.pending.answers) L.journal(s, 'Claude a lu le brief et se met au travail');
-      s.pending = {answers: false, comments: false, final: false};
+      s.pending = {answers: false, comments: false, final: false, music: false};
       if (s.phase !== 'working') s.phase = 'working';
     });
   }
@@ -757,6 +800,12 @@ const render = async () => {
     L.writeProgress(kind, slug, null);
     die(error.message, 1);
   }
+  const mismatch = flags['no-music-check'] ? null : musicMismatch(plan, state);
+  if (mismatch) {
+    const fix = `poser la piste dans MUSIC (plan.ts), ou --no-music-check si c'est voulu`;
+    if (which === 'final') die(`✗ ${mismatch} — ${fix}`, 1);
+    console.error(`⚠ ${mismatch} — ${fix}`);
+  }
   const totalFrames = Math.round((plan.duration ?? 0) * (plan.fps ?? 30));
 
   const n = L.nextDraftNumber(state);
@@ -766,6 +815,8 @@ const render = async () => {
   const logFile = path.join(out, `${name}.log`);
   const args = ['run', '-s', which, '--', slug, `videos/${slug}/out/${name}.mp4`];
   if (scale && scale !== 1) args.push(`--scale=${scale}`);
+  // Sans musique déclarée, Remotion pose quand même une piste silencieuse : on ne livre pas ça.
+  if (!plan.music) args.push('--muted');
 
   const label =
     which === 'draft'
@@ -791,6 +842,8 @@ const render = async () => {
   }
 
   const meta = probe(file);
+  // La piste que CE rendu joue : sans elle, la page ne peut pas dire laquelle on entend.
+  const played = plan.music?.source === 'generated' ? path.basename(String(plan.music.file)) : null;
   L.writeProgress(kind, slug, null);
   if (which === 'draft') {
     fs.copyFileSync(file, path.join(out, 'draft.mp4'));
@@ -802,6 +855,7 @@ const render = async () => {
         at: L.now(),
         fps: plan.fps,
         chapters: plan.chapters,
+        music: played,
         ...meta,
       });
       s.phase = 'review';
@@ -857,6 +911,7 @@ const render = async () => {
       scale,
       fps: plan.fps,
       chapters: plan.chapters,
+      music: played,
       qa,
       ...meta,
     };
@@ -872,6 +927,144 @@ const render = async () => {
   );
 };
 
+/**
+ * Le plan doit jouer la dernière musique composée : sans ce garde-fou, une piste
+ * régénérée dort dans `public/` pendant que le rendu rejoue l'ancienne — et personne ne
+ * l'entend avant la livraison.
+ */
+const musicMismatch = (plan, state) => {
+  const track = state.music.tracks[state.music.tracks.length - 1];
+  if (!track) return null;
+  const declared = plan.music?.source === 'generated' ? path.basename(String(plan.music.file ?? '')) : null;
+  if (declared === track.name) return null;
+  return declared
+    ? `le plan joue ${declared}, la dernière musique composée est ${track.name}`
+    : `le plan ne joue pas la musique composée (${track.name})`;
+};
+
+// ---------------------------------------------------------------------------
+// music : la musique de la vidéo, composée sur son montage
+// ---------------------------------------------------------------------------
+/**
+ * Une musique taillée pour CETTE vidéo : les chapitres du plan deviennent les tranches
+ * du morceau, à la milliseconde, et l'intention (`videos/<slug>/music.json`) dit
+ * l'ambiance de chacune. Les durées sont relues du plan à chaque fois — un montage qui
+ * bouge donne une musique qui suit.
+ *
+ *   --init   écrire (ou rafraîchir) l'intention et s'arrêter là
+ *   --dry    montrer le découpage sans rien composer ni dépenser
+ *   --note   ce que l'utilisateur a demandé, gardé dans l'historique
+ */
+const music = async () => {
+  const {kind, slug} = target();
+  const state = L.readState(kind, slug);
+  if (!state) die(`pas de suivi pour ${kind}/${slug}`);
+  const socle = L.socleDir(kind);
+
+  let plan;
+  try {
+    plan = planInfo(socle, slug);
+  } catch (error) {
+    die(`${error.message}\n→ la musique se compose sur un montage accepté : corriger le plan d'abord`, 1);
+  }
+
+  const before = M.readIntent(kind, slug);
+  // Les tranches suivent le montage courant : une intention écrite pour un autre découpage garde ses lignes.
+  const intent = M.blankIntent(plan, before);
+  const missing = Object.values(intent.sections).filter((line) => !line).length;
+
+  if (flags.init) {
+    console.log(`== l'intention de la musique : ${L.rel(M.writeIntent(kind, slug, intent))}`);
+    console.log(`   styles   ${intent.styles.join(', ')}`);
+    console.log(`   à éviter ${intent.avoid.join(', ')}`);
+    for (const [name, line] of Object.entries(intent.sections)) {
+      console.log(`   ${name.padEnd(18)} ${line || '— à écrire'}`);
+    }
+    console.log(
+      `\n   une ligne par tranche, en anglais (c'est la langue des modèles de musique), puis :\n     ${cliPath} music ${kind} ${slug}`
+    );
+    return;
+  }
+  if (!before && !flags.dry)
+    console.log(`· intention créée avec l'ambiance par défaut : ${L.rel(M.intentPath(kind, slug))}`);
+  if (missing) console.log(`· ${plural(missing, 'tranche')} sans ambiance : elles prendront celle d'ensemble`);
+
+  let sections;
+  try {
+    sections = M.sectionsOf(plan, intent);
+  } catch (error) {
+    die(error.message, 1);
+  }
+  const seconds = plan.duration;
+  console.log(`== musique de « ${L.titleOf(state)} » : ${sections.length} tranches, ${seconds.toFixed(1)} s`);
+  for (const section of sections) {
+    console.log(
+      `   ${(section.ms / 1000).toFixed(1).padStart(6)} s  ${section.name.padEnd(24)} ${section.styles.join(' · ')}`
+    );
+  }
+  if (flags.dry) return console.log("\n(--dry : rien n'a été composé, rien n'a été écrit)");
+
+  M.writeIntent(kind, slug, intent);
+  const n = M.nextTrackNumber(kind, slug);
+  const name = `piste-${n}.mp3`;
+  const note = typeof flags.note === 'string' ? flags.note.trim() : (state.music.request?.text ?? '');
+
+  L.updateState(kind, slug, (s) => {
+    s.phase = 'working';
+    L.journal(s, `Composition de la musique (piste ${n})`);
+  });
+
+  let composed;
+  try {
+    composed = await M.compose(M.bodyOf(sections, intent), {key: M.apiKey()});
+  } catch (error) {
+    L.updateState(kind, slug, (s) => L.journal(s, `La musique n'a pas pu être composée — ${error.message}`));
+    die(error.message, 1);
+  }
+
+  // Le brut ne sert qu'à la mise au niveau : il ne reste pas à côté des pistes servies.
+  const raw = path.join(L.trackerDir(kind, slug), `music-${n}.raw.mp3`);
+  fs.mkdirSync(path.dirname(raw), {recursive: true});
+  fs.writeFileSync(raw, composed.audio);
+  const file = path.join(M.musicDir(kind, slug), name);
+  let loudness = '?';
+  try {
+    M.normalize(raw, file, {seconds});
+    loudness = M.loudnessOf(file);
+  } catch (error) {
+    L.updateState(kind, slug, (s) => L.journal(s, `La musique n'a pas pu être mise au niveau — ${error.message}`));
+    die(error.message, 1);
+  } finally {
+    fs.rmSync(raw, {force: true});
+  }
+
+  intent.history.push({
+    n,
+    file: name,
+    at: L.now(),
+    seconds,
+    songId: composed.songId,
+    note,
+    styles: intent.styles,
+    sections: sections.map((section) => ({name: section.name, ms: section.ms, styles: section.styles})),
+  });
+  M.writeIntent(kind, slug, intent);
+  L.updateState(kind, slug, (s) => {
+    s.music.tracks.push({n, name, at: L.now(), seconds, note});
+    s.music.request = null;
+    s.pending.music = false;
+    L.journal(s, `Musique ${n} composée${note ? ` — « ${note} »` : ''}`);
+  });
+
+  console.log(`✓ piste ${n} : ${L.rel(file)} (${loudness} LUFS, ${seconds.toFixed(1)} s)`);
+  console.log(`\n== à poser dans ${L.rel(path.join(L.videoDir(kind, slug), 'plan.ts'))} :`);
+  if (kind === 'marketing') console.log(`   import type {MusicCue} from '../../src/audio';`);
+  console.log(
+    `   export const MUSIC: MusicCue = {file: '${M.staticPath(slug, name)}', duration: ${seconds.toFixed(2)}};`
+  );
+  console.log(`   …et \`music: MUSIC\` dans PLAN, puis  ${cliPath} render ${kind} ${slug} draft`);
+};
+
 // ---------------------------------------------------------------------------
 const commands = {
   start,
@@ -885,6 +1078,7 @@ const commands = {
   status,
   phase,
   resolve,
+  music,
   render,
 };
 if (!command || !Object.hasOwn(commands, command)) usage();

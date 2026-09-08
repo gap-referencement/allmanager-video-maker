@@ -28,6 +28,8 @@ if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
 }
 
 const seconds = (value) => `${value.toFixed(1).replace('.', ',')} s`;
+const musicLine = (cue) =>
+  !cue ? 'aucune musique' : cue.file ? `musique générée (${cue.file})` : `musique ${cue.track}`;
 const fail = (message) => {
   if (json) {
     console.log(JSON.stringify({slug, refused: message}));
@@ -65,6 +67,16 @@ if (!plan) {
 }
 
 const {timeline, cards, budget, music, stage, fps, output} = plan;
+
+/**
+ * Ce que `qa.mjs` et le suivi ont besoin de savoir de la musique : d'où elle vient, et
+ * si le rendu doit avoir une piste audio. Une vidéo sans `MUSIC` est muette.
+ */
+const musicInfo = (cue) => {
+  if (!cue) return null;
+  if (cue.file) return {source: 'generated', file: cue.file, duration: cue.duration};
+  return {source: 'catalog', track: cue.track};
+};
 const cardsSeconds = cards.intro + cards.outro - cards.fade;
 const info = {
   slug,
@@ -82,7 +94,7 @@ const info = {
     camera: timeline.camera.length,
     acts: timeline.acts.length,
   },
-  music: music.track,
+  music: musicInfo(music),
   window: stage.win,
 };
 
@@ -104,7 +116,7 @@ if (json) {
     `   scènes : ${timeline.scenes.map((scene) => `${scene.name} ${seconds(scene.start)} (${seconds(scene.duration)})`).join(' · ')}`
   );
   console.log(
-    `   ${timeline.beats.length} encarts · ${timeline.spots.length} spotlights · ${timeline.camera.length} cadrages · ${timeline.acts.length} gestes · musique ${music.track}`
+    `   ${timeline.beats.length} encarts · ${timeline.spots.length} spotlights · ${timeline.camera.length} cadrages · ${timeline.acts.length} gestes · ${musicLine(music)}`
   );
   console.log('✓ montage accepté (assertTimeline), curseur accepté (assertCursor)');
 }

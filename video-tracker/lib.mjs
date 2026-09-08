@@ -137,6 +137,13 @@ export const withLock = (file, fn) => {
 
 export const STATE_VERSION = 1;
 
+/**
+ * La musique de la vidéo, vue de la page : les pistes générées pour elle (la dernière
+ * est celle qui joue) et la demande en cours quand l'utilisateur en veut une autre.
+ * L'intention qui les a produites, elle, vit dans `videos/<slug>/music.json`.
+ */
+export const newMusic = () => ({tracks: [], request: null});
+
 export const newState = (kind, slug) => ({
   version: STATE_VERSION,
   kind,
@@ -155,7 +162,8 @@ export const newState = (kind, slug) => ({
   drafts: [],
   final: null,
   comments: [],
-  pending: {answers: false, comments: false, final: false},
+  music: newMusic(),
+  pending: {answers: false, comments: false, final: false, music: false},
 });
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -182,7 +190,8 @@ export const normalizeState = (raw, kind, slug) => {
     drafts: asArray(raw.drafts),
     comments: asArray(raw.comments),
     final: raw.final && typeof raw.final === 'object' ? raw.final : null,
-    pending: {answers: false, comments: false, final: false, ...(raw.pending ?? {})},
+    music: {...newMusic(), ...(raw.music ?? {}), tracks: asArray(raw.music?.tracks)},
+    pending: {answers: false, comments: false, final: false, music: false, ...(raw.pending ?? {})},
   };
   delete state.progress;
   return state;

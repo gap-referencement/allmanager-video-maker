@@ -60,7 +60,8 @@ describe('normalizeState', () => {
     assert.equal(state.phase, 'brief');
     assert.deepEqual(state.comments, []);
     assert.deepEqual(state.drafts, []);
-    assert.deepEqual(state.pending, {answers: false, comments: false, final: false});
+    assert.deepEqual(state.pending, {answers: false, comments: false, final: false, music: false});
+    assert.deepEqual(state.music, {tracks: [], request: null});
     assert.equal(typeof state.updatedAt, 'string');
     assert.equal(state.kind, 'marketing');
     assert.equal(state.slug, 'ma-video');

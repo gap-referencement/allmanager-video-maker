@@ -7,7 +7,7 @@ travers une App GitHub en lecture seule, il n'en fait jamais partie.
 
 ```
 video-demo/       socle Remotion des démos produit    — musique, encarts, curseur   (skill /video-demo)
-video-marketing/  socle Remotion des vidéos promo     — sans son, charte du site    (skill /video-marketing)
+video-marketing/  socle Remotion des vidéos promo     — charte du site              (skill /video-marketing)
 video-tracker/    la page de suivi d'une vidéo        — brief, brouillons, commentaires, validation
 tools/            l'accès en lecture seule au code de l'ERP
 erp-source/       ← ignoré : le miroir du code de l'ERP, rapatrié par `npm run erp:sync`
@@ -70,6 +70,22 @@ un accès qui se retire personne par personne, `npm run erp:login` enregistre à
 Sans aucun accès, `npm run erp:sync -- --from-local` dépanne depuis un clone local de
 l'ERP, et le studio fonctionne quand même : les écrans sont alors reconstitués d'après les
 captures fournies.
+
+## La musique
+
+Elle n'est pas choisie dans un catalogue : elle est **composée pour la vidéo**, sur son
+montage. Les chapitres du `plan.ts` deviennent les tranches du morceau, à la
+milliseconde — la musique change quand la vidéo change, et finit quand elle finit.
+
+```bash
+node video-tracker/cli.mjs music demo <slug> --init   # l'intention : videos/<slug>/music.json
+node video-tracker/cli.mjs music demo <slug>          # la piste, dans public/<slug>/music/
+```
+
+Il faut une clé ElevenLabs (`ELEVENLABS_API_KEY` dans le `.env`, voir `.env.example`).
+Les pistes sortent à −18 LUFS et à la durée exacte de la vidéo, hors git comme le reste
+d'une vidéo. Dans la page de suivi, une case du brief dit s'il faut une musique, et la
+carte « La musique » permet d'en redemander une autre avec un commentaire.
 
 ## Ce que git ne voit pas
 

@@ -38,7 +38,8 @@ export type FeaturePlan = {
   cards: Cards;
   hook: Hook;
   end: Ending;
-  music: MusicCue;
+  /** Absente : la vidéo est muette, et `npm run qa` l'attend muette. */
+  music?: MusicCue;
   stage: Stage;
   timeline: Timeline;
 };

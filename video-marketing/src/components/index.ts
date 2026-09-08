@@ -3,6 +3,7 @@
  * qui les assemble. Une vidéo importe depuis `'../../src/components'`.
  *
  *   video/        MarketingVideo — la vidéo entière à partir d'un MarketingPlan et de ses chapitres
+ *   sound/        Music — la musique de fond, générée pour la vidéo
  *   surfaces/     Backdrop (le fond et ses tons), BrowserWindow, Phone
  *   text/         Headline (le titre d'un chapitre, mots forts en gras), RichText, ScrambleText (l'écriture lettre à lettre)
  *   identity/     Logo, LogoMark, Opening (le réseau d'ouverture), Closing (la signature), SectionCard (la carte d'une partie)
@@ -30,6 +31,7 @@ export * from './overlays/Checklist';
 export * from './overlays/IconList';
 export * from './overlays/Stars';
 export * from './overlays/Underline';
+export * from './sound/Music';
 export * from './surfaces/Backdrop';
 export * from './surfaces/BrowserWindow';
 export * from './surfaces/Phone';

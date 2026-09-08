@@ -130,7 +130,8 @@ function video(kind, slug) {
   let LABEL = '';
   let UNIT = 'chapitre';
   let shownRenders = -1;
-  const ui = {editBrief: false, selected: null, stamp: {t: 0, x: null, y: null}, confirmFinal: false, editing: null};
+  let shownTracks = -1;
+  const ui = {editBrief: false, selected: null, stamp: {t: 0, x: null, y: null}, confirmFinal: false, editing: null, track: null};
   const dom = {};
 
   // -- les rendus : brouillons et finale
@@ -166,11 +167,14 @@ function video(kind, slug) {
 
     dom.stage = buildStage();
     dom.commentsCard = el('section', {class: 'card', hidden: true});
+    dom.musicCard = buildMusic();
     dom.finalCard = el('section', {class: 'card final-card', hidden: true});
     dom.media = buildMedia();
     dom.journal = el('section', {class: 'card', hidden: true});
 
-    app.append(el('main', {class: 'wrap'}, dom.banner, dom.stage, dom.brief, dom.commentsCard, dom.finalCard, dom.media, dom.journal));
+    app.append(
+      el('main', {class: 'wrap'}, dom.banner, dom.stage, dom.brief, dom.commentsCard, dom.musicCard, dom.finalCard, dom.media, dom.journal)
+    );
   };
 
   // ---- Le brief -------------------------------------------------------------
@@ -185,6 +189,9 @@ function video(kind, slug) {
           const input = el('input', {type: 'radio', name: q.key, value: o.value, id: `q-${q.key}-${o.value}`});
           return el('label', {class: 'radio', for: input.id}, input, el('span', {class: 'radio-body'}, el('b', {text: o.label}), o.hint ? el('small', {text: o.hint}) : null));
         })));
+      } else if (q.type === 'checkbox') {
+        const input = el('input', {type: 'checkbox', name: q.key, id: `q-${q.key}`});
+        field.append(el('div', {class: 'radios one'}, el('label', {class: 'radio', for: input.id}, input, el('span', {class: 'radio-body'}, el('b', {text: q.box ?? 'Oui'})))));
       } else if (q.type === 'textarea') {
         field.append(el('textarea', {id: `q-${q.key}`, name: q.key, rows: q.rows ?? 4, placeholder: q.placeholder}));
       } else {
@@ -203,6 +210,7 @@ function video(kind, slug) {
     const values = {};
     for (const q of Q) {
       if (q.type === 'radio') values[q.key] = dom.form.querySelector(`input[name="${CSS.escape(q.key)}"]:checked`)?.value ?? '';
+      else if (q.type === 'checkbox') values[q.key] = Boolean(field(q.key)?.checked);
       else values[q.key] = field(q.key)?.value ?? '';
     }
     return values;
@@ -212,6 +220,8 @@ function video(kind, slug) {
       const value = values?.[q.key] ?? q.default ?? '';
       if (q.type === 'radio') {
         for (const input of dom.form.querySelectorAll(`input[name="${CSS.escape(q.key)}"]`)) input.checked = input.value === value;
+      } else if (q.type === 'checkbox') {
+        if (field(q.key)) field(q.key).checked = value !== false && value !== '';
       } else if (field(q.key)) {
         field(q.key).value = value;
       }
@@ -508,6 +518,77 @@ function video(kind, slug) {
     paintStamp();
   };
 
+  // ---- La musique -----------------------------------------------------------
+  // Composée pour la vidéo, sur son montage : on l'écoute ici, et si elle ne va pas, on
+  // dit pourquoi — Claude la refait et rend un nouveau brouillon. Les nœuds sont montés
+  // une fois pour toutes : un repaint ne doit ni couper la lecture ni effacer la saisie.
+  const musicUrl = (name) => `/files/${kind}/${slug}/public/music/${encodeURIComponent(name)}`;
+  const musicTracks = () => S.music?.tracks ?? [];
+  const buildMusic = () => {
+    const section = el('section', {class: 'card music-card', hidden: true});
+    dom.musicCount = el('span', {class: 'count'});
+    dom.musicPlayer = el('audio', {controls: true, preload: 'metadata'});
+    dom.musicList = el('ul', {class: 'music-list'});
+    dom.musicText = el('textarea', {rows: 2, placeholder: 'Ce qui ne va pas : « trop rapide au début », « trop présente quand on lit », « plus chaleureux »…'});
+    dom.musicAsk = el('button', {class: 'btn', type: 'button', text: 'Demander une autre musique', onclick: askMusic});
+    dom.musicNote = el('span', {class: 'note'});
+    section.append(
+      el('h2', {}, 'La musique', dom.musicCount),
+      el('p', {class: 'hint', text: 'Elle est composée pour cette vidéo : elle épouse son rythme et s’éteint avec elle. Une autre musique demande un nouveau brouillon.'}),
+      dom.musicPlayer,
+      dom.musicList,
+      dom.musicText,
+      el('div', {class: 'actions'}, dom.musicAsk, dom.musicNote)
+    );
+    return section;
+  };
+  async function askMusic() {
+    dom.musicAsk.disabled = true;
+    try {
+      await post('/music', {text: dom.musicText.value.trim()});
+      dom.musicText.value = '';
+      toast('Nouvelle musique demandée');
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } catch (error) {
+      toast(error.message, 'error');
+      dom.musicAsk.disabled = false;
+    }
+  }
+  const paintMusic = () => {
+    const wanted = S.answers ? S.answers.music !== false : true;
+    dom.musicCard.hidden = !wanted || S.drafts.length === 0;
+    if (dom.musicCard.hidden) return;
+    const tracks = musicTracks();
+    const current = tracks[tracks.length - 1] ?? null;
+    // Une musique vient d'être composée : c'est elle qu'on écoute, pas celle qu'on comparait.
+    if (shownTracks !== tracks.length) {
+      shownTracks = tracks.length;
+      ui.track = null;
+    }
+    if (ui.track && !tracks.some((t) => t.name === ui.track)) ui.track = null;
+    dom.musicCount.textContent = current ? `musique ${current.n}` : 'pas encore composée';
+    dom.musicCount.className = `count ${current ? 'ok' : ''}`;
+    dom.musicPlayer.hidden = !current;
+    if (current) {
+      const src = new URL(musicUrl(ui.track ?? current.name), location.href).href;
+      if (dom.musicPlayer.src !== src) dom.musicPlayer.src = src;
+    }
+    // Ce que le rendu qu'on regarde joue vraiment : la dernière composée ne l'est qu'au prochain brouillon.
+    const playing = selectedRender()?.render?.music ?? null;
+    const role = (t) => (t.name === playing ? `dans ${(selectedRender()?.label ?? '').toLowerCase()}` : t.n === current.n ? 'la dernière composée' : 'précédente');
+    fill(dom.musicList, tracks.length > 1
+      ? [...tracks].reverse().map((t) => el('li', {},
+          el('button', {class: (ui.track ?? current.name) === t.name ? 'on' : '', type: 'button', text: `Musique ${t.n}`, onclick: () => { ui.track = t.name; paintMusic(); dom.musicPlayer.play().catch(() => {}); }}),
+          el('small', {text: [role(t), t.note ? `« ${t.note} »` : null, relTime(t.at)].filter(Boolean).join(' · ')})))
+      : null);
+    dom.musicAsk.disabled = working();
+    dom.musicNote.textContent = working()
+      ? 'Claude travaille — votre demande partira avec le prochain traitement.'
+      : current
+        ? ''
+        : 'Elle arrivera avec le prochain brouillon ; dites dès maintenant ce que vous voulez entendre.';
+  };
+
   // ---- Les commentaires -----------------------------------------------------
   const typingHere = () => dom.commentsCard.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
   const paintComments = () => {
@@ -638,6 +719,7 @@ function video(kind, slug) {
     if (showBrief) syncForm();
     paintStage();
     paintComments();
+    paintMusic();
     paintFinal();
     paintMedia();
     if (S.phase === 'brief' && !dom.media.dataset.touched) dom.media.open = true;

@@ -168,45 +168,58 @@ else
 if (finalFreeze) note(`figé de ${finalFreeze} s jusqu'à la fin : la carte de fin, normal si elle commence là`);
 
 // --- Le son ---------------------------------------------------------------------
-// Toute vidéo a une musique (MUSIC dans plan.ts, jouée par <FeatureVideo>). Les pistes
-// sont normalisées à −18 LUFS à l'ingestion et jouées à 1 : le rendu doit tomber entre
-// −22 et −14 LUFS intégrés (YouTube ramène à −14, et ne monte jamais). Et la musique
-// finit en fondu sur la carte de fin : la dernière demi-seconde est quasi muette.
-if (audioStreams === 0) {
-  bad('pas de piste audio : toute vidéo a une musique (MUSIC dans plan.ts)');
-} else {
-  const measured = (() => {
-    let seen = false;
-    for (const line of run('ffmpeg', [
-      '-v',
-      'info',
-      '-nostats',
-      '-i',
-      FILE,
-      '-vn',
-      '-af',
-      'ebur128',
-      '-f',
-      'null',
-      '-',
-    ]).split('\n')) {
-      if (/Integrated loudness/.test(line)) seen = true;
-      else if (seen) {
-        const m = /^\s*I:\s+(-?[0-9.]+)/.exec(line);
-        if (m) return m[1];
-      }
+// La musique est celle que le plan déclare (MUSIC dans plan.ts, jouée par <FeatureVideo>) :
+// une ambiance du catalogue, ou une piste générée pour cette vidéo. Toutes sont normalisées
+// à −18 LUFS et jouées à 1 — le rendu doit tomber entre −22 et −14 LUFS intégrés (YouTube
+// ramène à −14, et ne monte jamais). Et la musique finit en fondu sur la carte de fin : la
+// dernière demi-seconde est quasi muette. Un plan sans MUSIC est une vidéo muette, et le
+// rendu ne doit alors porter aucune piste.
+const integratedLoudness = () => {
+  let seen = false;
+  for (const line of run('ffmpeg', [
+    '-v',
+    'info',
+    '-nostats',
+    '-i',
+    FILE,
+    '-vn',
+    '-af',
+    'ebur128',
+    '-f',
+    'null',
+    '-',
+  ]).split('\n')) {
+    if (/Integrated loudness/.test(line)) seen = true;
+    else if (seen) {
+      const m = /^\s*I:\s+(-?[0-9.]+)/.exec(line);
+      if (m) return m[1];
     }
-    return '-99';
-  })();
+  }
+  return '-99';
+};
+
+// Une vidéo sans musique sort muette de deux façons : sans piste du tout (`--muted`), ou
+// avec la piste silencieuse que Remotion pose d'office. Les deux passent ; du son, non.
+const wantsMusic = plan ? Boolean(plan.music) : true;
+if (audioStreams === 0 && !wantsMusic) {
+  ok('muet : aucune piste audio, et le plan ne déclare pas de musique');
+} else if (audioStreams === 0) {
+  bad('pas de piste audio : le plan déclare une musique (MUSIC dans plan.ts) et le rendu ne la porte pas');
+} else if (!wantsMusic) {
+  const measured = integratedLoudness();
+  if (Number(measured) < -60) ok(`muet : la piste audio est vide (${measured} LUFS)`);
+  else bad(`du son (${measured} LUFS) alors que le plan ne déclare pas de MUSIC : déclarer la musique, ou la retirer`);
+} else {
+  const measured = integratedLoudness();
   const loud = Number(measured);
   if (loud >= -22 && loud <= -14) ok(`musique à ${measured} LUFS`);
   else if (loud < -40)
     bad(
-      `piste audio présente mais silencieuse (${measured} LUFS) : le fichier de la piste manque dans public/brand/music/ ?`
+      `piste audio présente mais silencieuse (${measured} LUFS) : le fichier de la piste manque (public/brand/music/ pour le catalogue, public/${slug}/music/ pour une piste générée) ?`
     );
   else
     bad(
-      `musique à ${measured} LUFS, hors de −22…−14 : la piste n'est pas passée par « npm run music:add », ou level ≠ 1`
+      `musique à ${measured} LUFS, hors de −22…−14 : la piste n'est pas passée par « npm run music:add » ni par la génération, ou level ≠ 1`
     );
 
   const tailText = run('ffmpeg', [

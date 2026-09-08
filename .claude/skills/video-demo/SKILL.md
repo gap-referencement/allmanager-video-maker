@@ -96,7 +96,8 @@ résoudre, mais le lien à donner est le nouveau.
    - le **genre**, donc la durée, vient du nombre d'étapes — jusqu'à 5 → `feature`,
      au-delà ou plusieurs fonctionnalités → `changelog`, un pas-à-pas d'aide → `tutorial` ;
    - le **cadre** vient de « où allez-vous la publier » (`publish`) ;
-   - la **musique** se choisit par le genre (section 5), sans demander ;
+   - la **musique** : la case du brief dit s'il en faut une ; l'ambiance et son
+     découpage, eux, se déduisent du montage (section 5), sans demander ;
    - **l'accroche** (`HOOK`) se rédige d'après le sujet du brief : la promesse en titre,
      ce que le client ne fait plus en dessous ;
    - les **données** affichées : celles du document et des captures fournis, sinon
@@ -162,8 +163,8 @@ Puis décider :
   l'écran (une autre `SCREEN`, d'autres cadrages) : c'est une autre vidéo (section 5).
 - **L'accroche** : le titre de la carte-titre est la promesse ; la ligne dessous, ce que
   le client ne fait plus — section 2. Elle se décide avant de monter.
-- **La musique** : une des trois du catalogue, choisie par le genre (section 5, « La
-  musique ») — jamais une piste ramenée d'ailleurs sans passer par `npm run music:add`.
+- **La musique** : composée pour la vidéo, sur son montage (section 5, « La musique »),
+  si la case du brief le demande — jamais une piste ramenée d'ailleurs.
 - **fps** : `30`.
 
 ---
@@ -197,7 +198,7 @@ allmanager-video-maker/video-demo/
       buttons/       Badge
       focus/         Camera · Spotlight · Cursor · Pulse
       sound/         Music — la musique de fond
-    audio/           LE CATALOGUE DES MUSIQUES : tracks.ts (trois ambiances) · cue.ts (MusicCue)
+    audio/           cue.ts (MusicCue : une piste composée, ou une du catalogue) · tracks.ts (le catalogue de repli)
   scripts/new-video.mjs  une vidéo depuis le template (`npm run new`)
   scripts/plan-info.mjs  vérifier un plan sans rendre (`npm run plan`)
   scripts/qa.mjs         le contrôle d'un rendu avant livraison (`npm run qa`)
@@ -738,10 +739,43 @@ image blanche, écran figé de plus de 4 s.
 
 ### La musique
 
-**Toute vidéo a une musique de fond**, et `npm run qa` refuse un rendu muet. Le socle en
-tient trois dans `public/brand/music/`, cataloguées dans `src/audio/tracks.ts`,
-normalisées au même niveau (−18 LUFS) pour qu'un seul réglage vaille pour toutes. On
-choisit par le genre, pas au goût du jour :
+**La musique est composée pour la vidéo**, sur son montage — pas choisie dans un
+catalogue. Chaque scène du plan devient une tranche du morceau, à la milliseconde,
+cartes comprises : la musique change quand la vidéo change, et finit quand elle finit.
+Elle se compose **une fois le montage arrêté** (`npm run plan` passe), jamais avant.
+
+```bash
+node <STUDIO>/video-tracker/cli.mjs music demo <slug> --init   # l'intention → videos/<slug>/music.json
+#   … y écrire une ligne par tranche, en anglais
+node <STUDIO>/video-tracker/cli.mjs music demo <slug>          # compose, met à −18 LUFS, imprime la ligne pour plan.ts
+```
+
+`music.json` est le seul texte à écrire : `styles` (l'ambiance d'ensemble), `avoid`, et
+une ligne par scène — ce que la musique fait à ce moment-là, pas ce que l'écran montre
+(« the pulse settles in », « warmer, held, the motif resolving »). Les **durées ne s'y
+écrivent pas** : elles sont relues du plan à chaque composition, donc un montage qui
+bouge donne une musique qui suit. `--dry` montre le découpage sans rien dépenser.
+
+Puis dans `plan.ts` : `export const MUSIC: MusicCue = {file: '<slug>/music/piste-1.mp3', duration: 83};`
+La commande imprime la ligne exacte. `render` refuse une **finale** dont le plan ignore
+la dernière piste composée : c'est le garde-fou contre la musique qu'on régénère et
+qu'on oublie de poser.
+
+**Quand l'utilisateur en redemande une autre** (événement `music` dans le flux) : lire
+son commentaire (`cli read`), le traduire dans `music.json` — c'est un réglage
+d'ambiance, pas un nouveau brief — recomposer, reposer la ligne dans `plan.ts`, et rendre
+un brouillon. La musique se juge dans la vidéo.
+
+`<FeatureVideo>` la pose à la racine, hors de toute `<Sequence>`, et `<Music>` fait le
+reste : fondu d'entrée d'une seconde sous la carte-titre, fondu de sortie qui **s'achève
+sur le dernier frame** (jamais une coupe sèche sur la carte de fin). `level` reste à 1 —
+on ne monte jamais la musique, on baisse ce qui la gêne.
+
+**Si la case du brief est décochée** : pas de `MUSIC` dans `PLAN` du tout. `render`
+coupe alors le son et `npm run qa` attend un rendu muet.
+
+**En dépannage** — pas de clé `ELEVENLABS_API_KEY`, pas de réseau — le socle garde trois
+ambiances dans `public/brand/music/` (`src/audio/tracks.ts`), au même niveau :
 
 | Clé | Ambiance | Pour |
 |---|---|---|
@@ -749,20 +783,10 @@ choisit par le genre, pas au goût du jour :
 | `tech-innovation` | moderne, électronique, optimiste | un changelog, une release |
 | `minimal` | calme, épuré, posé | un tutoriel, un pas-à-pas — on lit beaucoup |
 
-Dans `plan.ts` : `export const MUSIC: MusicCue = {track: 'minimal'};` (`MusicCue` vient
-de `src/audio`). `<FeatureVideo>` la pose à la racine de la vidéo, hors de toute
-`<Sequence>`, et `<Music>` fait le reste : fondu d'entrée d'une seconde sous la
-carte-titre, boucle si la vidéo est plus longue que la piste, fondu de sortie qui
-**s'achève sur le dernier frame** (jamais une coupe sèche sur la carte de fin). `level`
-reste à 1 — on ne monte jamais la musique, on baisse ce qui la gêne.
-
-Ajouter une piste (rare — trois ambiances suffisent) : licence commerciale sans
-attribution seulement (Pixabay Content License, Mixkit License), `npm run music:add --
-fichier.mp3 ma-cle`, l'entrée dans `tracks.ts` avec la durée imprimée, la ligne dans
-`public/brand/music/LICENSES.md` avec la page source — c'est la preuve de licence, et
-c'est ce qu'on colle dans une contestation Content ID sur YouTube. C'est une
-modification du socle (des fichiers suivis par git) : **jamais pendant une vidéo**
-(section 1) — on la demande à part, et la vidéo prend une des trois pistes en attendant.
+`export const MUSIC: MusicCue = {track: 'minimal'};` — et le dire à l'utilisateur : la
+piste boucle et ne suit pas le montage, c'est un pis-aller. Ajouter une piste au
+catalogue est une modification du socle (fichiers suivis par git) : **jamais pendant une
+vidéo** (section 1).
 
 ---
 
@@ -847,7 +871,7 @@ réédition.
 - [ ] Chaque étape lit PUIS montre : aucun geste ne démarre pendant les deux premières secondes d'un encart, et chaque preuve finit sur un arrêt encadré.
 - [ ] L'accroche : le titre est la promesse en « vous » ; la ligne se lit sans réfléchir, ou elle n'y est pas.
 - [ ] Le message principal est compris **sans le son** ; la fermeture énonce un gain, sans chiffre inventé.
-- [ ] Une musique du catalogue, choisie par le genre, déclarée dans `MUSIC` ; elle s'éteint avec le dernier frame.
+- [ ] La musique demandée par le brief est composée sur CE montage, déclarée dans `MUSIC`, et c'est la dernière piste ; elle s'éteint avec le dernier frame. Sans musique demandée : pas de `MUSIC`, rendu muet.
 - [ ] `npm run lint` et `npm run typecheck` passent ; aucun hexadécimal hors de `palette.ts`, `theme.ts` et du `ink.ts` de la vidéo.
 - [ ] Les encarts reprennent les mots de l'ERP, vouvoient, écrivent « All Manager », une idée par phrase, 52 px, ≤ 52 caractères.
 - [ ] Chaque action importante est zoomée et lisible ; la caméra ne repasse jamais par le plan large, ne suit pas le curseur, ne dézoome pas avant la fin ; les spotlights n'encadrent que ce qui apparaît.

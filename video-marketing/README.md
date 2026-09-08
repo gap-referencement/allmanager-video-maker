@@ -2,9 +2,10 @@
 
 Un seul projet Remotion pour toutes les vidéos **promotionnelles** : présentation
 produit, spot réseaux, vitrine. Tout est du **motion design** : les écrans de l'ERP
-sont reconstitués en React, les animations sont du code, et il n'y a **pas de son** —
-la musique et la voix se posent au montage de diffusion. L'habillage suit le style
-guide du site All Manager ; l'ERP montré reste le produit tel qu'il existe.
+sont reconstitués en React et les animations sont du code. La musique, quand la vidéo
+en a une, est **composée pour elle** sur son montage ; il n'y a jamais de voix.
+L'habillage suit le style guide du site All Manager ; l'ERP montré reste le produit tel
+qu'il existe.
 
 Le socle est versionné ; chaque vidéo vit dans `videos/<slug>/`, que git ne voit pas.
 Ce qui est donc toujours là, même sur un dépôt fraîchement cloné : le squelette
@@ -47,7 +48,7 @@ npm run assets -- ma-video           # ce qui manque dans public/
 npm run prune                        # les dossiers de videos/ jamais sortis du squelette (--yes pour supprimer)
 npm run draft -- ma-video videos/ma-video/out/draft.mp4
 npm run final -- ma-video videos/ma-video/out/final.mp4
-npm run qa -- ma-video final         # durée, noir, blanc, figé, muet + planches-contact
+npm run qa -- ma-video final         # durée, noir, blanc, figé, son (celui du plan) + planches-contact
 ```
 
 ## Les trois choses que le socle sait faire
@@ -90,6 +91,29 @@ se joue après sa fin, pendant l'entrée du suivant : jamais de cadre vide.
 
 Le mode d'emploi complet est dans le skill `/video-marketing`
 (`.claude/skills/video-marketing/SKILL.md`).
+
+## La musique
+
+Une vidéo marketing est muette par défaut. Quand elle a une musique, celle-ci est
+**composée pour elle**, sur son montage : chaque chapitre devient une tranche du morceau,
+et la piste fait la durée exacte de la vidéo. Le socle n'a pas de catalogue — une vidéo
+n'emprunte pas la musique d'une autre.
+
+```bash
+node video-tracker/cli.mjs music marketing ma-video --init   # l'intention → videos/ma-video/music.json
+node video-tracker/cli.mjs music marketing ma-video          # la piste → public/ma-video/music/piste-1.mp3
+```
+
+Puis, dans `plan.ts` :
+
+```ts
+export const MUSIC: MusicCue = {file: 'ma-video/music/piste-1.mp3', duration: 111.5};
+export const PLAN: MarketingPlan = {fps: FPS, output: OUTPUT, budget: KIND, timeline: TIMELINE, music: MUSIC};
+```
+
+`<MarketingVideo>` la pose hors des `Sequence` : fondu d'entrée sous l'ouverture, fondu
+de sortie qui s'achève sur le dernier frame. Elle sort à −18 LUFS et ne boucle jamais.
+Sans `MUSIC`, le rendu est muet et `npm run qa` l'attend muet.
 
 ## Le code
 

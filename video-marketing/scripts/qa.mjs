@@ -149,11 +149,74 @@ if (!frozen.length) ok('aucun écran figé de plus de 4 s (le fond dérive : une
 else bad(`écran figé ≥ 4 s : ${frozen.join(';')}`);
 if (finalFreeze) note(`figé de ${finalFreeze} s jusqu'à la fin`);
 
-if (audioStreams === 0) ok('muet, par construction : aucune piste audio');
-else
-  bad(
-    'une piste audio est présente : une vidéo marketing est muette (la musique se pose au montage de diffusion, pas ici)'
-  );
+// --- Le son ---------------------------------------------------------------------
+// Une vidéo marketing est muette tant que son plan ne déclare pas de MUSIC. Quand il en
+// déclare une, c'est une piste générée pour elle, normalisée à −18 LUFS et jouée à 1 : le
+// rendu doit tomber entre −22 et −14 LUFS intégrés (YouTube ramène à −14, et ne monte
+// jamais), et finir en fondu — la dernière demi-seconde est quasi muette.
+const integratedLoudness = () => {
+  let seen = false;
+  for (const line of run('ffmpeg', [
+    '-v',
+    'info',
+    '-nostats',
+    '-i',
+    FILE,
+    '-vn',
+    '-af',
+    'ebur128',
+    '-f',
+    'null',
+    '-',
+  ]).split('\n')) {
+    if (/Integrated loudness/.test(line)) seen = true;
+    else if (seen) {
+      const m = /^\s*I:\s+(-?[0-9.]+)/.exec(line);
+      if (m) return m[1];
+    }
+  }
+  return '-99';
+};
+
+// Une vidéo muette sort de deux façons : sans piste du tout (`--muted`), ou avec la piste
+// silencieuse que Remotion pose d'office. Les deux passent ; du son sans MUSIC, non.
+const wantsMusic = plan ? Boolean(plan.music) : false;
+if (audioStreams === 0 && !wantsMusic) {
+  ok('muet : aucune piste audio, et le plan ne déclare pas de musique');
+} else if (audioStreams === 0) {
+  bad('pas de piste audio : le plan déclare une musique (MUSIC dans plan.ts) et le rendu ne la porte pas');
+} else if (!wantsMusic) {
+  const measured = integratedLoudness();
+  if (Number(measured) < -60) ok(`muet : la piste audio est vide (${measured} LUFS)`);
+  else bad(`du son (${measured} LUFS) alors que le plan ne déclare pas de MUSIC : déclarer la musique, ou la retirer`);
+} else {
+  const measured = integratedLoudness();
+  const loud = Number(measured);
+  if (loud >= -22 && loud <= -14) ok(`musique à ${measured} LUFS`);
+  else if (loud < -40)
+    bad(`piste audio présente mais silencieuse (${measured} LUFS) : le fichier manque dans public/${slug}/music/ ?`);
+  else bad(`musique à ${measured} LUFS, hors de −22…−14 : la piste n'est pas passée par la génération, ou level ≠ 1`);
+
+  const tailText = run('ffmpeg', [
+    '-v',
+    'info',
+    '-nostats',
+    '-sseof',
+    '-0.5',
+    '-i',
+    FILE,
+    '-vn',
+    '-af',
+    'volumedetect',
+    '-f',
+    'null',
+    '-',
+  ]);
+  const tail = /mean_volume:\s*(-?[0-9.]+)/.exec(tailText)?.[1] ?? null;
+  if ((tail === null ? -91 : Number(tail)) < -30)
+    ok(`la musique finit en fondu (dernière demi-seconde à ${tail ?? '?'} dB)`);
+  else bad(`la musique finit en coupe sèche (dernière demi-seconde à ${tail ?? '?'} dB) : <Music> hors de la vidéo ?`);
+}
 
 for (const file of fs.readdirSync(QA)) if (/^sheet-.*\.png$/.test(file)) fs.rmSync(path.join(QA, file));
 run(

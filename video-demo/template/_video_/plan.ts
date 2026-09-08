@@ -65,10 +65,19 @@ export const END = {
 };
 
 /**
- * La musique : une piste du catalogue (`src/audio/tracks.ts`), une ambiance par genre —
- * `corporate-upbeat` pour une fonctionnalité, `tech-innovation` pour un changelog,
- * `minimal` pour un tutoriel. Elle entre sous la carte-titre et s'éteint avec la carte
- * de fin.
+ * La musique. Elle entre sous la carte-titre et s'éteint avec la carte de fin.
+ *
+ * Le défaut est une piste **générée pour cette vidéo**, taillée sur ce montage — un
+ * mouvement par scène, la durée exacte de la vidéo :
+ *
+ *   node video-tracker/cli.mjs music demo <slug> --init   l'intention, à écrire dans music.json
+ *   node video-tracker/cli.mjs music demo <slug>          la piste, et la ligne à coller ici
+ *
+ * À défaut (pas de clé ElevenLabs, pas de réseau), une ambiance du catalogue du socle
+ * (`src/audio/tracks.ts`) : `corporate-upbeat` pour une fonctionnalité,
+ * `tech-innovation` pour un changelog, `minimal` pour un tutoriel.
+ *
+ * Une vidéo sans musique ne déclare rien : laisser `music` absent de `PLAN`.
  */
 export const MUSIC: MusicCue = {track: 'corporate-upbeat'};
 

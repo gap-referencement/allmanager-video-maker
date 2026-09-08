@@ -95,6 +95,18 @@ const CHAPTERS: Chapter[] = [
 
 export const TIMELINE = assertTimeline(buildTimeline(CHAPTERS), {budget: KIND});
 
+/**
+ * La musique, quand la vidéo en a une : une piste **générée pour elle**, taillée sur ces
+ * chapitres — un mouvement par chapitre, la durée exacte de la vidéo. Elle n'existe
+ * qu'une fois le montage arrêté :
+ *
+ *   node video-tracker/cli.mjs music marketing <slug> --init   l'intention, à écrire dans music.json
+ *   node video-tracker/cli.mjs music marketing <slug>          la piste, et la ligne à coller ici
+ *
+ *   export const MUSIC: MusicCue = {file: '_video_/music/piste-1.mp3', duration: 111.5};
+ *
+ * Tant que rien n'est déclaré, la vidéo est muette et `npm run qa` l'attend muette.
+ */
 export const PLAN: MarketingPlan = {fps: FPS, output: OUTPUT, budget: KIND, timeline: TIMELINE};
 
 const chapter = (name: string) => {
