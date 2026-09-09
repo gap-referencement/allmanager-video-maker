@@ -127,8 +127,8 @@ Chaque socle a son installation ; il n'y a **rien à installer à la racine** ni
 `video-tracker/` (Node pur).
 
 ```bash
-cd video-demo      && npm install     # ~700 Mo, plusieurs minutes
-cd ../video-marketing && npm install  # ~670 Mo
+cd video-demo      && npm install     # ~310 Mo, quelques secondes
+cd ../video-marketing && npm install  # ~310 Mo
 cd ..
 ```
 
@@ -248,3 +248,24 @@ suivi.
 - **`npm run erp:sync` : « Aucun accès au code de l'ERP n'est enregistré »** → le `.env`
   de l'équipe n'a pas été posé à la racine du clone, ou Windows l'a nommé `.env.txt`
   (§ 5).
+- **`npm warn allow-scripts … postinstall not yet covered`** → npm 11.17+ n'exécute plus
+  les scripts d'installation sans accord explicite. Constaté sur `esbuild` (les deux
+  socles) et sur `@anthropic-ai/claude-code`. **Ce n'est pas une panne et il n'y a rien à
+  approuver** : les binaires arrivent par les paquets plateforme
+  (`@esbuild/win32-x64`, `@remotion/compositor-win32-x64-msvc`), et le rendu de
+  vérification (§ 6) comme `claude --version` passent. Ne pas courir après ce warning ;
+  c'est le rendu qui tranche, pas la sortie de `npm install`.
+- **Rien n'est trouvé après un `winget install`, y compris dans Claude Code** → le PATH
+  est lu au démarrage du processus. Rouvrir le terminal suffit (§ 1) ; pour Claude Code,
+  c'est l'application qu'il faut relancer. Sans relancer, on recharge le PATH en tête de
+  commande :
+  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
+  À savoir : le Git Bash de Claude Code garde le PATH périmé plus longtemps que
+  PowerShell — sous Windows, faire les vérifications d'outils en PowerShell.
+- **`yt-dlp` installe son propre ffmpeg** (plus Deno) et pose un second alias `ffmpeg`
+  sur le PATH. Les deux builds conviennent, il n'y a rien à arbitrer.
+- **`LongPathsEnabled` à 0 dans le registre** → constaté sans conséquence avec un clone
+  en `C:\Users\<nom>\code\allmanager-video-maker` (49 caractères) : npm aplatit
+  l'arborescence et l'installation comme le rendu passent. Ne l'activer — c'est un
+  réglage système, donc à faire par la personne elle-même — que si un `ENAMETOOLONG`
+  apparaît réellement.

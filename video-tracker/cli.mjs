@@ -29,8 +29,19 @@ import * as L from './lib.mjs';
 import * as M from './music.mjs';
 import {QUESTIONS} from './questions.mjs';
 
-/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+/**
+ * Comment lancer npm depuis Node. Sur Windows, `npm` est un `.cmd` que `spawn` refuse
+ * d'exécuter sous son nom nu depuis la correction de Node pour CVE-2024-27980 : on passe
+ * par le script JS de npm, livré à côté de l'exécutable Node — sans shell, donc sans
+ * question de guillemets sur un chemin qui contient une espace. Ailleurs, et si ce script
+ * manque, npm répond à son nom ; sous Windows il lui faut alors le shell.
+ */
+const NPM_CLI = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+const npmRun = (args) => {
+  if (fs.existsSync(NPM_CLI)) return {file: process.execPath, args: [NPM_CLI, ...args]};
+  if (process.platform === 'win32') return {file: 'npm.cmd', args, shell: true};
+  return {file: 'npm', args};
+};
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -201,8 +212,13 @@ const start = async () => {
   let created = false;
   if (!fs.existsSync(L.videoDir(kind, slug))) {
     // Le mode d'emploi qu'imprime le template est du bruit ici : on ne le montre qu'en cas d'échec.
-    const result = spawnSync(NPM, ['run', '-s', 'new', '--', slug], {cwd: socle, encoding: 'utf8'});
-    if (result.status !== 0) die(`npm run new -- ${slug} a échoué :\n${result.stdout ?? ''}${result.stderr ?? ''}`);
+    const npm = npmRun(['run', '-s', 'new', '--', slug]);
+    const result = spawnSync(npm.file, npm.args, {cwd: socle, encoding: 'utf8', shell: npm.shell});
+    if (result.status !== 0) {
+      // npm qui n'a pas démarré ne dit rien sur ses sorties : c'est `error` qui porte la panne.
+      const said = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() || result.error?.message || '';
+      die(`npm run new -- ${slug} a échoué :\n${said}`);
+    }
     created = true;
   }
   for (const dir of [L.trackerDir(kind, slug), L.rawDir(kind, slug), L.outDir(kind, slug), L.publicDir(kind, slug)]) {
@@ -758,7 +774,12 @@ const probe = (file) => {
 const runRender = (socle, args, logFile, onProgress) =>
   new Promise((resolve) => {
     const log = fs.createWriteStream(logFile);
-    const child = spawn(NPM, args, {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
+    const npm = npmRun(args);
+    const child = spawn(npm.file, npm.args, {
+      cwd: socle,
+      shell: npm.shell,
+      env: {...process.env, FORCE_COLOR: '0', CI: '1'},
+    });
     let last = 0;
     const parse = (text) => {
       let m;
@@ -931,9 +952,11 @@ const render = async () => {
   let qa = {ok: true, output: 'contrôle qualité sauté (--no-qa)'};
   if (!flags['no-qa']) {
     L.updateState(kind, slug, (s) => L.journal(s, 'Contrôle qualité du rendu final'));
-    const result = spawnSync(NPM, ['run', '-s', 'qa', '--', slug, 'final'], {
+    const npm = npmRun(['run', '-s', 'qa', '--', slug, 'final']);
+    const result = spawnSync(npm.file, npm.args, {
       cwd: socle,
       encoding: 'utf8',
+      shell: npm.shell,
       env: {...process.env, FORCE_COLOR: '0'},
     });
     const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
