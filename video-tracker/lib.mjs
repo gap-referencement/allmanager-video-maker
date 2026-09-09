@@ -240,6 +240,28 @@ export const readState = (kind, slug) => {
   return normalizeState(raw, kind, slug);
 };
 
+/**
+ * Remplacer un fichier, sur Windows aussi. `rename` y échoue en `EPERM` tant qu'un
+ * lecteur — la page, qui relit l'état et la progression sans arrêt — tient encore la
+ * cible ouverte. L'erreur est passagère : on réessaie quelques dizaines de millisecondes
+ * plutôt que d'abandonner un rendu de plusieurs minutes.
+ */
+const replaceFile = (tmp, file) => {
+  const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(tmp, file);
+      return;
+    } catch (error) {
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || attempt >= 10) {
+        fs.rmSync(tmp, {force: true});
+        throw error;
+      }
+      pause(20 * (attempt + 1));
+    }
+  }
+};
+
 /** Écriture atomique : la page et le CLI lisent le fichier à tout moment. */
 const writeStateFile = (kind, slug, state) => {
   state.updatedAt = now();
@@ -247,7 +269,7 @@ const writeStateFile = (kind, slug, state) => {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
   return state;
 };
 
@@ -280,8 +302,13 @@ export const writeProgress = (kind, slug, progress) => {
   }
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({...progress, at: now()}));
-  fs.renameSync(tmp, file);
+  // La progression n'est que le loader de la page : elle ne fait jamais tomber un rendu.
+  try {
+    fs.writeFileSync(tmp, JSON.stringify({...progress, at: now()}));
+    replaceFile(tmp, file);
+  } catch {
+    return progress;
+  }
   return progress;
 };
 

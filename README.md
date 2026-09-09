@@ -20,10 +20,12 @@ Le rendu livré se copie hors du dépôt : rien ici ne sauvegarde une vidéo.
 ## Démarrer
 
 **Sur une machine neuve, Windows ou Mac** : lancer Claude Code depuis ce dossier et lui
-dire `/installation` — il pose une seule question (Windows ou Mac ?) et fait le reste,
-en vérifiant chaque étape. Le résumé, pour qui préfère à la main :
+dire `/installation` — il demande la clé GitHub, et rien d'autre : le reste s'enchaîne
+tout seul, chaque étape vérifiée, jusqu'à un vrai rendu qui le prouve. Le résumé, pour
+qui préfère à la main :
 
 ```bash
+node tools/erp-source.mjs key --file <la clé reçue>   # vérifiée sur GitHub, puis rangée dans .env
 npm run erp:sync                      # le code de l'ERP en lecture seule dans erp-source/
 cd video-marketing && npm install     # idem dans video-demo/
 node video-tracker/cli.mjs start marketing   # ouvre le suivi et imprime le lien à donner
@@ -54,7 +56,10 @@ seule permission **`contents: read`** : elle a été créée pour ça. Sa clé p
 sur une ligne, tient donc dans un `.env` que chacun pose à la racine de son clone — et il
 n'y a rien d'autre à installer. Le studio signe un JWT avec, l'échange contre un jeton
 d'installation d'une heure, et le passe à git dans un en-tête : aucun jeton n'est écrit
-sur le disque et rien n'entre dans `.git/config`.
+sur le disque et rien n'entre dans `.git/config`. Pour la poser, `node
+tools/erp-source.mjs key --file <fichier>` prend la clé sous n'importe laquelle de ses
+formes — le `.env` entier, un `.pem`, un jeton personnel —, la vérifie sur GitHub avant
+d'écrire, et range ce qu'il faut sans toucher au reste du fichier.
 
 ```bash
 npm run erp:pack-env -- ~/allmanager-video-maker.private-key.pem   # écrit le .env à distribuer

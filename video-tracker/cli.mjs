@@ -24,13 +24,59 @@
  */
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import * as L from './lib.mjs';
 import * as M from './music.mjs';
 import {QUESTIONS} from './questions.mjs';
 
-/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const NODE_BIN = path.dirname(process.execPath);
+
+/** Le `npm` posé à côté de node est, presque partout, un lien vers son script (Homebrew, nvm). */
+const npmLink = () => {
+  try {
+    const target = fs.realpathSync(path.join(NODE_BIN, 'npm'));
+    return target.endsWith('.js') ? target : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Lancer npm depuis Node. Sous Windows, npm est un `.cmd` que Node refuse d'exécuter sans
+ * shell depuis la correction de CVE-2024-27980 : l'échec arrive en `EINVAL`, hors de
+ * `stdout` et de `stderr`, donc muet. On vise son script Node plutôt que son raccourci —
+ * pas de shell, donc rien à échapper dans un chemin qui contient une espace, et
+ * `C:\Users\Prénom Nom\…` en contient une. Les deux systèmes suivent alors le même chemin
+ * de code ; à défaut du script, npm répond à son nom, avec le shell sous Windows.
+ */
+const NPM_CLI = [
+  path.join(NODE_BIN, 'node_modules/npm/bin/npm-cli.js'),
+  path.join(NODE_BIN, '../lib/node_modules/npm/bin/npm-cli.js'),
+  npmLink(),
+].find((candidate) => candidate && fs.existsSync(candidate));
+
+const npmRun = (args) => {
+  if (NPM_CLI) return {file: process.execPath, args: [NPM_CLI, ...args]};
+  if (process.platform === 'win32') return {file: 'npm.cmd', args, shell: true};
+  return {file: 'npm', args};
+};
+
+/**
+ * Un port libre pour le serveur que Remotion dresse le temps d'un rendu. Sans consigne il
+ * prend le premier port qu'il croit libre à partir de 3000 — et quand le front de l'ERP
+ * tourne déjà là, ce test ne suffit pas toujours : le navigateur de rendu atterrit sur la
+ * page du front et Remotion s'arrête sur « not a valid Remotion project ». On sort donc du
+ * voisinage plutôt que de couper le serveur de la personne : l'OS nous en réserve un.
+ */
+const freePort = () =>
+  new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.listen(0, '127.0.0.1', () => {
+      const {port} = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -201,8 +247,13 @@ const start = async () => {
   let created = false;
   if (!fs.existsSync(L.videoDir(kind, slug))) {
     // Le mode d'emploi qu'imprime le template est du bruit ici : on ne le montre qu'en cas d'échec.
-    const result = spawnSync(NPM, ['run', '-s', 'new', '--', slug], {cwd: socle, encoding: 'utf8'});
-    if (result.status !== 0) die(`npm run new -- ${slug} a échoué :\n${result.stdout ?? ''}${result.stderr ?? ''}`);
+    const npm = npmRun(['run', '-s', 'new', '--', slug]);
+    const result = spawnSync(npm.file, npm.args, {cwd: socle, encoding: 'utf8', shell: npm.shell});
+    if (result.status !== 0) {
+      // npm qui n'a pas démarré ne dit rien sur ses sorties : c'est `error` qui porte la panne.
+      const said = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() || result.error?.message || '';
+      die(`npm run new -- ${slug} a échoué :\n${said}`);
+    }
     created = true;
   }
   for (const dir of [L.trackerDir(kind, slug), L.rawDir(kind, slug), L.outDir(kind, slug), L.publicDir(kind, slug)]) {
@@ -705,7 +756,7 @@ const resolve = () => {
 // render : draft ou final, avec la progression dans la page
 // ---------------------------------------------------------------------------
 const planInfo = (socle, slug) => {
-  const result = spawnSync('node', ['scripts/plan-info.mjs', slug, '--json'], {cwd: socle, encoding: 'utf8'});
+  const result = spawnSync(process.execPath, ['scripts/plan-info.mjs', slug, '--json'], {cwd: socle, encoding: 'utf8'});
   const line = (result.stdout ?? '').trim().split('\n').pop() ?? '';
   let info = null;
   try {
@@ -758,7 +809,12 @@ const probe = (file) => {
 const runRender = (socle, args, logFile, onProgress) =>
   new Promise((resolve) => {
     const log = fs.createWriteStream(logFile);
-    const child = spawn(NPM, args, {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
+    const npm = npmRun(args);
+    const child = spawn(npm.file, npm.args, {
+      cwd: socle,
+      shell: npm.shell,
+      env: {...process.env, FORCE_COLOR: '0', CI: '1'},
+    });
     let last = 0;
     const parse = (text) => {
       let m;
@@ -874,6 +930,7 @@ const render = async () => {
   const file = path.join(out, `${name}.mp4`);
   const logFile = path.join(out, `${name}.log`);
   const args = ['run', '-s', which, '--', slug, `videos/${slug}/out/${name}.mp4`];
+  args.push(`--port=${await freePort()}`);
   if (scale && scale !== 1) args.push(`--scale=${scale}`);
   // Sans musique déclarée, Remotion pose quand même une piste silencieuse : on ne livre pas ça.
   if (!plan.music) args.push('--muted');
@@ -931,9 +988,11 @@ const render = async () => {
   let qa = {ok: true, output: 'contrôle qualité sauté (--no-qa)'};
   if (!flags['no-qa']) {
     L.updateState(kind, slug, (s) => L.journal(s, 'Contrôle qualité du rendu final'));
-    const result = spawnSync(NPM, ['run', '-s', 'qa', '--', slug, 'final'], {
+    const npm = npmRun(['run', '-s', 'qa', '--', slug, 'final']);
+    const result = spawnSync(npm.file, npm.args, {
       cwd: socle,
       encoding: 'utf8',
+      shell: npm.shell,
       env: {...process.env, FORCE_COLOR: '0'},
     });
     const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
@@ -1155,7 +1214,7 @@ const images = () => {
     L.journal(s, `Rendu des images de contexte (série ${n})`);
   });
 
-  const result = spawnSync('node', ['scripts/render-social.mjs', slug, '--json'], {
+  const result = spawnSync(process.execPath, ['scripts/render-social.mjs', slug, '--json'], {
     cwd: L.socleDir(kind),
     encoding: 'utf8',
   });

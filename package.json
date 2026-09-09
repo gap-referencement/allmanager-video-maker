@@ -4,6 +4,7 @@
   "private": true,
   "description": "Studio vidéo All Manager : les socles Remotion des démos et des vidéos marketing, et la page de suivi.",
   "scripts": {
+    "erp:key": "node tools/erp-source.mjs key",
     "erp:login": "node tools/erp-source.mjs login",
     "erp:pack-env": "node tools/erp-source.mjs pack-env",
     "erp:sync": "node tools/erp-source.mjs sync",

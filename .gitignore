@@ -1,4 +1,5 @@
 .DS_Store
+.idea/
 node_modules/
 
 # Le miroir en lecture seule du code de l'ERP — `npm run erp:sync` le rapatrie.

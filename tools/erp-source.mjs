@@ -8,6 +8,7 @@
  * avec la seule permission « Contents: read-only ». Aucun jeton ne touche le disque —
  * il est fabriqué à chaque commande et passé à git dans un en-tête.
  *
+ *   node tools/erp-source.mjs key       enregistrer la clé reçue, quelle que soit sa forme
  *   node tools/erp-source.mjs login     enregistrer un jeton de lecture, après l'avoir vérifié
  *   node tools/erp-source.mjs sync      le miroir existe et pointe sur origin/main
  *   node tools/erp-source.mjs status    ce que le miroir contient, et de quand il date
@@ -45,15 +46,16 @@ const KEY_CANDIDATES = [
   path.join(ROOT, 'erp-app.pem'),
 ];
 
-const parseEnvFile = (file) => {
-  if (!fs.existsSync(file)) return {};
+const parseEnv = (text) => {
   const out = {};
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  for (const line of text.split('\n')) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line);
     if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
   }
   return out;
 };
+
+const parseEnvFile = (file) => (fs.existsSync(file) ? parseEnv(fs.readFileSync(file, 'utf8')) : {});
 
 export const config = () => {
   const merged = {...DEFAULTS, ...parseEnvFile(path.join(ROOT, '.env')), ...process.env};
@@ -124,11 +126,9 @@ export const installationToken = async (cfg = config()) => {
       [
         "Aucun accès au code de l'ERP n'est enregistré sur cette machine.",
         '',
-        "Poser à la racine du studio le fichier `.env` distribué par l'équipe : il porte la clé",
-        "de lecture de l'App GitHub, et il n'y a rien d'autre à installer.",
-        '',
-        'À défaut, `node tools/erp-source.mjs login` enregistre un jeton personnel — un',
-        `fine-grained token sur ${cfg.repo}, permission « Contents: Read-only », et rien d'autre.`,
+        "`node tools/erp-source.mjs key --file <fichier>` enregistre la clé distribuée par l'équipe,",
+        "sous la forme qu'elle a : le `.env` entier, la clé privée de l'App GitHub, ou un jeton",
+        `personnel (fine-grained token sur ${cfg.repo}, permission « Contents: Read-only »).`,
       ].join('\n'),
     );
   }
@@ -199,21 +199,35 @@ const checkToken = async (token) => {
 };
 
 /**
- * Le jeton vit dans .env, que git ignore. Les droits sont refermés sur son propriétaire
- * là où le système le permet : sous Windows, `chmod` ne pilote que le bit lecture seule,
- * et le fichier reste lisible par tout ce qui tourne sous cette session.
+ * L'accès vit dans .env, que git ignore : chaque valeur vérifiée remplace l'ancienne à sa
+ * place dans le fichier, qui ne bouge pas pour le reste — un `.env` porte aussi la clé de
+ * la musique et les commentaires qui expliquent chaque ligne, qu'une réinstallation ne doit
+ * ni emporter ni désaccorder. Une valeur nulle efface sa ligne : enregistrer une
+ * forme d'accès retire l'autre, sinon un jeton périmé continuerait de passer devant la clé
+ * qu'on vient de poser. Les droits sont refermés sur le propriétaire là où le système le
+ * permet : sous Windows, `chmod` ne pilote que le bit lecture seule, et le fichier reste
+ * lisible par tout ce qui tourne sous cette session.
  */
-const saveToken = (token) => {
-  const kept = fs.existsSync(ENV_FILE)
-    ? fs
-        .readFileSync(ENV_FILE, 'utf8')
-        .split('\n')
-        .filter((line) => !/^\s*ERP_GITHUB_TOKEN\s*=/.test(line))
-    : [];
-  const body = [...kept.filter((line, i, all) => line.trim() || all[i + 1]?.trim()), `ERP_GITHUB_TOKEN=${token}`, ''];
+const mergeEnv = (values) => {
+  const written = new Set();
+  const lines = (fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, 'utf8').split('\n') : []).flatMap((line) => {
+    const key = Object.keys(values).find((k) => new RegExp(`^\\s*${k}\\s*=`).test(line));
+    if (!key) return [line];
+    written.add(key);
+    return values[key] == null ? [] : [`${key}=${values[key]}`];
+  });
+  const body = [
+    ...lines.filter((line, i, all) => line.trim() || all[i + 1]?.trim()),
+    ...Object.entries(values)
+      .filter(([key, value]) => value != null && !written.has(key))
+      .map(([key, value]) => `${key}=${value}`),
+    '',
+  ];
   fs.writeFileSync(ENV_FILE, body.join('\n'), {mode: 0o600});
   fs.chmodSync(ENV_FILE, 0o600);
 };
+
+const saveToken = (token) => mergeEnv({ERP_GITHUB_TOKEN: token, ERP_APP_PRIVATE_KEY: null});
 
 /**
  * Le `.env` que toute l'équipe recopie : la clé de l'App sur une ligne, et rien à poser
@@ -243,6 +257,73 @@ export const login = async () => {
   const repo = await checkToken(token);
   saveToken(token);
   return repo;
+};
+
+/** Les clés qui décrivent un accès : enregistrer l'une doit effacer les autres. */
+const ACCESS_KEYS = ['ERP_APP_ID', 'ERP_APP_PRIVATE_KEY', 'ERP_GITHUB_TOKEN'];
+
+/** Ce qu'un `.env` reçu apporte en plus de l'accès, et qu'on recopie tel quel. */
+const EXTRA_KEYS = ['ELEVENLABS_API_KEY', 'ERP_REPO', 'ERP_BRANCH'];
+
+/**
+ * La clé d'accès telle qu'elle arrive vraiment sur un poste — on ne demande jamais à la
+ * personne sous quelle forme elle l'a reçue : le `.env` de l'équipe collé en entier, la
+ * clé privée de l'App (`.pem` ou base64 sur une ligne), ou un fine-grained token
+ * personnel. Chacune se reconnaît d'elle-même.
+ */
+export const readKey = (raw) => {
+  const text = String(raw).trim();
+  const compact = text.replace(/\s+/g, '');
+  const appKey = (value) => ({
+    form: "la clé privée de l'App GitHub",
+    values: {ERP_APP_ID: DEFAULTS.ERP_APP_ID, ERP_APP_PRIVATE_KEY: value, ERP_GITHUB_TOKEN: null},
+  });
+
+  if (!text) throw new Error('Aucune clé reçue : le fichier est vide.');
+  if (text.includes('PRIVATE KEY') && !/^\s*[A-Z0-9_]+\s*=/m.test(text))
+    return appKey(Buffer.from(text).toString('base64'));
+  if (compact.length > 200 && /^[A-Za-z0-9+/]+=*$/.test(compact)) {
+    if (Buffer.from(compact, 'base64').toString('utf8').includes('PRIVATE KEY')) return appKey(compact);
+  }
+  if (/^(github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}|[0-9a-f]{40})$/.test(compact))
+    return {
+      form: 'un jeton personnel',
+      values: {ERP_GITHUB_TOKEN: compact, ERP_APP_ID: null, ERP_APP_PRIVATE_KEY: null},
+    };
+
+  const env = parseEnv(text);
+  if (env.ERP_APP_PRIVATE_KEY || env.ERP_GITHUB_TOKEN) {
+    const values = Object.fromEntries(ACCESS_KEYS.map((key) => [key, env[key] ?? null]));
+    for (const key of EXTRA_KEYS) if (env[key]) values[key] = env[key];
+    if (values.ERP_APP_PRIVATE_KEY && !values.ERP_APP_ID) values.ERP_APP_ID = DEFAULTS.ERP_APP_ID;
+    return {form: "le « .env » de l'équipe", values};
+  }
+
+  throw new Error(
+    [
+      "Ce n'est aucune des formes attendues pour la clé d'accès au code de l'ERP.",
+      "On attend le contenu du « .env » distribué par l'équipe, une clé privée d'App GitHub",
+      '(`.pem` ou base64), ou un fine-grained token `github_pat_…`.',
+    ].join(' '),
+  );
+};
+
+/**
+ * La clé reçue, essayée sur GitHub *avant* d'être écrite : une faute de copie se voit ici
+ * plutôt que trois étapes plus loin, quand `sync` échoue sans que personne sache pourquoi.
+ */
+export const recordKey = async (raw) => {
+  const {form, values} = readKey(raw);
+  const repo = await checkToken(
+    await installationToken({
+      ...config(),
+      token: values.ERP_GITHUB_TOKEN || '',
+      appKey: values.ERP_APP_PRIVATE_KEY || '',
+      appId: values.ERP_APP_ID || DEFAULTS.ERP_APP_ID,
+    }),
+  );
+  mergeEnv(values);
+  return {form, repo, music: Boolean(parseEnvFile(ENV_FILE).ELEVENLABS_API_KEY)};
 };
 
 const git = (args, {cwd = ROOT, token} = {}) => {
@@ -300,7 +381,16 @@ const print = (s) => {
 const main = async () => {
   const [command, ...rest] = process.argv.slice(2);
   try {
-    if (command === 'login') {
+    if (command === 'key') {
+      const file = rest[0] === '--file' ? rest[1] : rest[0];
+      const {form, repo, music} = await recordKey(file ? fs.readFileSync(file, 'utf8') : fs.readFileSync(0, 'utf8'));
+      console.log(`Accès vérifié sur ${repo} (${form}) et enregistré dans .env.`);
+      console.log(
+        music
+          ? 'La clé de la musique est là aussi : « npm run erp:sync » peut suivre.'
+          : "Pas de clé ElevenLabs dans ce fichier : tout marchera sauf la musique composée.",
+      );
+    } else if (command === 'login') {
       const repo = await login();
       console.log(`Jeton vérifié sur ${repo} et enregistré dans .env — « npm run erp:sync » peut suivre.`);
     } else if (command === 'sync') print(await sync({fromLocal: rest.includes('--from-local')}));
@@ -312,7 +402,7 @@ const main = async () => {
       console.log(`Clé vérifiée sur ${repo}. Le .env à distribuer : ${out}`);
     } else {
       console.error(
-        'usage: node tools/erp-source.mjs <login | sync [--from-local] | status | token | pack-env <clé.pem>>',
+        'usage: node tools/erp-source.mjs <key [--file <fichier>] | login | sync [--from-local] | status | token | pack-env <clé.pem>>',
       );
       process.exitCode = 2;
     }
