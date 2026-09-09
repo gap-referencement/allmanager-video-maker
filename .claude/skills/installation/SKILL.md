@@ -108,8 +108,11 @@ Le dossier choisi compte, surtout sous Windows :
   verrouille des fichiers pendant `npm install` et corrompt `node_modules` ;
 - **chemin court** sous Windows (`C:\video`), parce que les dépendances de Remotion
   créent des chemins profonds et que Windows plafonne historiquement à 260 caractères.
-  Au moindre doute, une fois, en PowerShell administrateur :
-  `git config --system core.longpaths true`.
+  Poser la rallonge **avant de cloner**, sans attendre le premier échec — un simple
+  terminal suffit, l'élévation n'est pas nécessaire :
+  `git config --global core.longpaths true`.
+  (`--system` fait la même chose pour toute la machine, mais réclame un PowerShell
+  administrateur : le `--global` couvre déjà cette personne.)
 
 ```bash
 git clone git@github.com:gap-referencement/allmanager-video-maker.git
@@ -123,14 +126,18 @@ l'URL HTTPS font aussi bien — la personne doit avoir accès au dépôt sur Git
 
 ## 4. Les dépendances des deux socles
 
-Chaque socle a son installation ; il n'y a **rien à installer à la racine** ni dans
-`video-tracker/` (Node pur).
+Chaque socle a son installation ; il n'y a **rien à installer à la racine**.
 
 ```bash
 cd video-demo      && npm install     # ~700 Mo, plusieurs minutes
 cd ../video-marketing && npm install  # ~670 Mo
+cd ../video-tracker   && npm ci       # quelques Mo : de quoi passer lint et tests
 cd ..
 ```
+
+Le suivi (`video-tracker/`) tourne en Node pur — une vidéo se fabrique sans qu'il ait
+ses dépendances. Elles ne servent qu'à `npm run lint` et `npm test`, donc à qui touche
+au socle ; `npm ci` plutôt que `npm install` pour ne pas remuer le verrou de versions.
 
 Sous Windows, un antivirus qui inspecte chaque fichier peut tripler la durée : c'est
 lent, pas bloqué. Laisser finir.
@@ -176,6 +183,7 @@ Ce que répond `erp:sync`, et quoi en faire :
 | `erp-source/  <sha>  <date>` | c'est bon, l'étape est finie |
 | `Aucun accès au code de l'ERP n'est enregistré` | le `.env` n'est pas là, ou pas au bon nom (voir ci-dessus) |
 | une erreur GitHub `401` | la clé du `.env` a été révoquée — en redemander un à jour |
+| des lignes `Filename too long`, puis un `erp-source/  <sha>` d'apparence normale | Windows a tronqué le clone : `core.longpaths` n'était pas posé (§ 3). Le poser, puis relancer `npm run erp:sync` |
 
 Pour vérifier la clé de la musique, sans rien dépenser : `node video-tracker/cli.mjs music
 demo <slug> --dry` sur une vidéo existante montre le découpage ; c'est la commande sans
@@ -248,3 +256,20 @@ suivi.
 - **`npm run erp:sync` : « Aucun accès au code de l'ERP n'est enregistré »** → le `.env`
   de l'équipe n'a pas été posé à la racine du clone, ou Windows l'a nommé `.env.txt`
   (§ 5).
+- **Un rendu lancé à la main (`npm run draft`) s'arrête sur « Tried to go to
+  http://localhost:3000/index.html … not a valid Remotion project »** → constaté sous
+  Windows 11 le 9 septembre 2026. Remotion vise le port 3000 et, s'il l'y trouve
+  occupé, s'y connecte quand même : un serveur de développement qui traîne là — le
+  front de l'ERP, typiquement — lui sert sa propre page. Le suivi
+  (`cli.mjs render`) réserve un port libre et n'a pas ce défaut ; à la main, ajouter
+  `--port=3099`. Ne jamais arrêter le serveur de la personne pour faire un rendu.
+- **`npm run erp:sync` se termine par un `erp-source/  <sha>` mais a craché des
+  `error: unable to create file … : Filename too long`** → constaté sous Windows 11 le
+  9 septembre 2026. Le clone paraît réussi — le SHA et la date s'affichent — alors qu'il
+  manque des fichiers, et l'écran qui manquera se découvrira au pire moment. Poser
+  `git config --global core.longpaths true` (aucune élévation nécessaire), puis relancer
+  `npm run erp:sync` : le miroir se resynchronise par `reset --hard` et récupère les
+  fichiers absents. `git -C erp-source status --porcelain` muet = miroir complet.
+  Le dossier était ici `C:\Users\…\Desktop\video all manager\allmanager-video-maker`,
+  soit ~70 caractères avant même `erp-source/` : d'où l'intérêt du chemin court du § 3.
+

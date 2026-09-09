@@ -24,13 +24,41 @@
  */
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import * as L from './lib.mjs';
 import * as M from './music.mjs';
 import {QUESTIONS} from './questions.mjs';
 
-/** Sur Windows, npm est un `.cmd` : `spawn` ne sait pas l'exécuter sous son nom nu. */
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+/**
+ * Lancer npm depuis Node. Sous Windows npm est un `.cmd`, que Node refuse d'exécuter
+ * sans shell depuis la 20.12 : l'échec est un EINVAL muet, sans une ligne sur stderr.
+ * On vise donc son script Node et on le lance avec le Node courant — pas de shell,
+ * donc rien à échapper, et le même chemin de code sur les deux systèmes.
+ */
+const NPM_CLI = [
+  path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'),
+  path.join(path.dirname(process.execPath), '../lib/node_modules/npm/bin/npm-cli.js'),
+].find((candidate) => fs.existsSync(candidate));
+const NPM = NPM_CLI ? process.execPath : process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+/** Les arguments d'un `npm …`, précédés du script quand c'est Node qui l'exécute. */
+const npmRun = (args) => (NPM_CLI ? [NPM_CLI, ...args] : args);
+
+/**
+ * Un port libre pour le serveur que Remotion dresse le temps d'un rendu. Sans consigne
+ * il vise le 3000 et, s'il l'y trouve occupé, s'y connecte quand même : un serveur de
+ * développement qui traîne là — le front de l'ERP, typiquement — fait alors échouer le
+ * rendu sur une page étrangère. On lui en réserve donc un que l'OS dit libre.
+ */
+const freePort = () =>
+  new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.listen(0, '127.0.0.1', () => {
+      const {port} = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -201,8 +229,11 @@ const start = async () => {
   let created = false;
   if (!fs.existsSync(L.videoDir(kind, slug))) {
     // Le mode d'emploi qu'imprime le template est du bruit ici : on ne le montre qu'en cas d'échec.
-    const result = spawnSync(NPM, ['run', '-s', 'new', '--', slug], {cwd: socle, encoding: 'utf8'});
-    if (result.status !== 0) die(`npm run new -- ${slug} a échoué :\n${result.stdout ?? ''}${result.stderr ?? ''}`);
+    const result = spawnSync(NPM, npmRun(['run', '-s', 'new', '--', slug]), {cwd: socle, encoding: 'utf8'});
+    if (result.status !== 0)
+      die(
+        `npm run new -- ${slug} a échoué :\n${result.error?.message ?? ''}${result.stdout ?? ''}${result.stderr ?? ''}`
+      );
     created = true;
   }
   for (const dir of [L.trackerDir(kind, slug), L.rawDir(kind, slug), L.outDir(kind, slug), L.publicDir(kind, slug)]) {
@@ -758,7 +789,7 @@ const probe = (file) => {
 const runRender = (socle, args, logFile, onProgress) =>
   new Promise((resolve) => {
     const log = fs.createWriteStream(logFile);
-    const child = spawn(NPM, args, {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
+    const child = spawn(NPM, npmRun(args), {cwd: socle, env: {...process.env, FORCE_COLOR: '0', CI: '1'}});
     let last = 0;
     const parse = (text) => {
       let m;
@@ -874,6 +905,7 @@ const render = async () => {
   const file = path.join(out, `${name}.mp4`);
   const logFile = path.join(out, `${name}.log`);
   const args = ['run', '-s', which, '--', slug, `videos/${slug}/out/${name}.mp4`];
+  args.push(`--port=${await freePort()}`);
   if (scale && scale !== 1) args.push(`--scale=${scale}`);
   // Sans musique déclarée, Remotion pose quand même une piste silencieuse : on ne livre pas ça.
   if (!plan.music) args.push('--muted');
@@ -931,7 +963,7 @@ const render = async () => {
   let qa = {ok: true, output: 'contrôle qualité sauté (--no-qa)'};
   if (!flags['no-qa']) {
     L.updateState(kind, slug, (s) => L.journal(s, 'Contrôle qualité du rendu final'));
-    const result = spawnSync(NPM, ['run', '-s', 'qa', '--', slug, 'final'], {
+    const result = spawnSync(NPM, npmRun(['run', '-s', 'qa', '--', slug, 'final']), {
       cwd: socle,
       encoding: 'utf8',
       env: {...process.env, FORCE_COLOR: '0'},
