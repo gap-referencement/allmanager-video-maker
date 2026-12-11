@@ -1,6 +1,6 @@
 # allmanager-video-maker — le studio vidéo All Manager
 
-Les vidéos **démo produit** et **marketing** d'All Manager, en motion design : tous les
+Les vidéos **démo produit**, **marketing** et **de formation** d'All Manager, en motion design : tous les
 écrans sont **reconstitués en React** (Remotion) d'après le code du front — on ne monte
 jamais une capture. Le studio est un dépôt à part : il **lit** le code de l'ERP à
 travers une App GitHub en lecture seule, il n'en fait jamais partie.
@@ -8,6 +8,7 @@ travers une App GitHub en lecture seule, il n'en fait jamais partie.
 ```
 video-demo/       socle Remotion des démos produit    — musique, encarts, curseur   (skill /video-demo)
 video-marketing/  socle Remotion des vidéos promo     — charte du site              (skill /video-marketing)
+video-formation/  socle Remotion des formations       — voix off, sous-titres       (skill /video-formation)
 video-tracker/    la page de suivi d'une vidéo        — brief, brouillons, commentaires, validation
 tools/            l'accès en lecture seule au code de l'ERP
 erp-source/       ← ignoré : le miroir du code de l'ERP, rapatrié par `npm run erp:sync`
@@ -27,7 +28,7 @@ qui préfère à la main :
 ```bash
 node tools/erp-source.mjs key --file <la clé reçue>   # vérifiée sur GitHub, puis rangée dans .env
 npm run erp:sync                      # le code de l'ERP en lecture seule dans erp-source/
-cd video-marketing && npm install     # idem dans video-demo/
+cd video-marketing && npm install     # idem dans video-demo/ et video-formation/
 node video-tracker/cli.mjs start marketing   # ouvre le suivi et imprime le lien à donner
 ```
 
@@ -91,6 +92,21 @@ Il faut une clé ElevenLabs (`ELEVENLABS_API_KEY` dans le `.env`, voir `.env.exa
 Les pistes sortent à −18 LUFS et à la durée exacte de la vidéo, hors git comme le reste
 d'une vidéo. Dans la page de suivi, une case du brief dit s'il faut une musique, et la
 carte « La musique » permet d'en redemander une autre avec un commentaire.
+
+## La voix off des formations
+
+Une vidéo de formation explique une fonctionnalité en trois minutes au plus, pour
+YouTube. Sa voix est générée **phrase par phrase** par ElevenLabs (modèle Eleven v4),
+d'après `videos/<slug>/narration.json` ; le montage se cale sur la durée mesurée de
+chaque phrase, et les sous-titres viennent du même appel.
+
+```bash
+node video-tracker/cli.mjs voice formation <slug> --estimate   # écrire le montage avant de générer
+node video-tracker/cli.mjs voice formation <slug>              # la voix, dans public/<slug>/voice/
+```
+
+Changer une phrase ne régénère que celle-là. Il faut la même clé que pour la musique,
+avec l'accès « Text to Speech ». Voir `video-formation/README.md`.
 
 ## Ce que git ne voit pas
 

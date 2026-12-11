@@ -2,7 +2,7 @@
   "name": "allmanager-video-maker",
   "version": "1.0.0",
   "private": true,
-  "description": "Studio vidéo All Manager : les socles Remotion des démos et des vidéos marketing, et la page de suivi.",
+  "description": "Studio vidéo All Manager : les socles Remotion des démos, des vidéos marketing et des formations, et la page de suivi.",
   "scripts": {
     "erp:key": "node tools/erp-source.mjs key",
     "erp:login": "node tools/erp-source.mjs login",

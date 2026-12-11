@@ -1,8 +1,36 @@
-/** Les deux socles, et ce qui les distingue pour le suivi. */
+/**
+ * Les trois socles, et ce qui les distingue pour le suivi.
+ *
+ *   voice     la vidéo a une voix off (et donc des sous-titres) : `cli voice` la génère
+ *   music     la vidéo peut avoir une musique composée pour elle
+ *   formats   les formats de ses images de contexte — tous, sauf mention contraire
+ *   channels  les réseaux pour lesquels on écrit ses publications — tous, sauf mention contraire
+ *   publications  combien de contenus par réseau — cinq, sauf mention contraire
+ *
+ * Une vidéo de formation ne sort que sur YouTube : une miniature, des contenus YouTube.
+ */
 export const KINDS = {
-  demo: {dir: 'video-demo', label: 'Vidéo démo', command: '/video-demo', unit: 'scène'},
-  marketing: {dir: 'video-marketing', label: 'Vidéo marketing', command: '/video-marketing', unit: 'chapitre'},
+  demo: {dir: 'video-demo', label: 'Vidéo démo', command: '/video-demo', unit: 'scène', music: true},
+  marketing: {
+    dir: 'video-marketing',
+    label: 'Vidéo marketing',
+    command: '/video-marketing',
+    unit: 'chapitre',
+    music: true,
+  },
+  formation: {
+    dir: 'video-formation',
+    label: 'Vidéo formation',
+    command: '/video-formation',
+    unit: 'scène',
+    voice: true,
+    music: false,
+    formats: ['youtube'],
+    channels: ['youtube'],
+    publications: 1,
+  },
 };
+export const KIND_KEYS = Object.keys(KINDS);
 
 /**
  * brief    l'utilisateur répond aux questions et dépose ses médias
@@ -25,6 +53,8 @@ export const IMAGE_FORMATS = {
 };
 export const IMAGE_FORMAT_KEYS = Object.keys(IMAGE_FORMATS);
 export const isImageFormat = (format) => Object.hasOwn(IMAGE_FORMATS, format);
+/** Les formats d'images d'un genre de vidéo. */
+export const imageFormatsOf = (kind) => KINDS[kind]?.formats ?? IMAGE_FORMAT_KEYS;
 
 /** Le fichier d'une image dans `public/<slug>/social/`. */
 export const imageFileName = (key, format) => `${key}-${format}.png`;
@@ -35,6 +65,25 @@ export const CHANNELS = {
   youtube: {label: 'YouTube', unit: 'contenu'},
 };
 export const CHANNEL_KEYS = Object.keys(CHANNELS);
+/** Les réseaux d'un genre de vidéo. */
+export const channelsOf = (kind) => KINDS[kind]?.channels ?? CHANNEL_KEYS;
+/** Le nombre de publications qu'on écrit par réseau. */
+export const publicationCountOf = (kind) => KINDS[kind]?.publications ?? 5;
+export const hasVoice = (kind) => Boolean(KINDS[kind]?.voice);
+export const hasMusic = (kind) => KINDS[kind]?.music !== false;
+
+/**
+ * Les lignes remplies d'une question « liste » du brief — une fonctionnalité ou un écran,
+ * et ce qu'il faut en dire. Une ligne sans nom n'est pas une ligne.
+ */
+export const itemsOf = (value) =>
+  (Array.isArray(value) ? value : [])
+    .map((item) => ({name: String(item?.name ?? '').trim(), description: String(item?.description ?? '').trim()}))
+    .filter((item) => item.name);
+
+/** Une réponse du brief est-elle vide ? Une liste l'est tant qu'aucune ligne n'a de nom. */
+export const isBlankAnswer = (question, value) =>
+  question.type === 'items' ? itemsOf(value).length === 0 : String(value ?? '').trim() === '';
 
 export const SLUG_RE = /^[a-z0-9-]+$/;
 export const isKind = (kind) => Object.hasOwn(KINDS, kind);

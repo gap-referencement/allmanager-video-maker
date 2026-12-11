@@ -2,8 +2,8 @@
 
 Une page locale, une par vidéo, où l'utilisateur **répond au brief, dépose ses
 médias, relit les brouillons, commente et valide** — et d'où Claude Code reçoit
-chaque demande dans la conversation ouverte par `/video-marketing` ou
-`/video-demo`. Node ≥ 20 et rien d'autre à l'exécution, un seul serveur pour toutes
+chaque demande dans la conversation ouverte par `/video-marketing`,
+`/video-demo` ou `/video-formation`. Node ≥ 20 et rien d'autre à l'exécution, un seul serveur pour toutes
 les vidéos.
 
 Trois binaires sont utilisés s'ils sont là, et seulement dégradent la page s'ils manquent :
@@ -29,6 +29,8 @@ http://localhost:4800/marketing                 les mêmes, vidéos marketing se
 http://localhost:4800/demo                      les mêmes, démos produit seulement
 http://localhost:4800/marketing/<dossier>       une vidéo marketing (socle video-marketing/)
 http://localhost:4800/demo/<dossier>            une vidéo démo (socle video-demo/)
+http://localhost:4800/formation                 les vidéos de formation
+http://localhost:4800/formation/<dossier>       une vidéo de formation (socle video-formation/)
 ```
 
 Depuis la page d'une vidéo, « ← Voir les autres vidéos » ramène à la liste de son genre.
@@ -73,6 +75,19 @@ sans qu'on l'ouvre, et la section courante reste dans l'adresse (`#images`) :
    Claude écrit `videos/<slug>/publications.json` — cinq posts LinkedIn, cinq contenus
    YouTube, chacun disant quel média il emporte — et `cli publications` les publie.
 
+### Une vidéo de formation
+
+Le genre `formation` se distingue en quatre points, tous déclarés dans `shared.mjs`
+(`KINDS.formation`) :
+
+- son **brief** est une liste — les fonctionnalités ou écrans à montrer, chacun avec sa
+  description (question de type `items`) — et un choix de voix, féminine ou masculine ;
+- elle a une **voix off** et pas de musique : la section « La voix off » remplace « La
+  musique » et fait entendre chaque phrase. `cli voice` la génère (`voice.mjs`) ;
+- elle ne sort que sur **YouTube** : une miniature par proposition (un seul format), un
+  contenu YouTube à la finale ;
+- chaque rendu sort avec ses **sous-titres** (`out/<rendu>.srt`), tirés de la voix.
+
 Les **images de contexte** arrivent avec le premier brouillon : trois propositions
 composées dans `videos/<slug>/social.tsx` et rendues dans les trois formats
 (`cli images`). La carte les propose comme la musique — on dit ce qui ne va pas, Claude
@@ -89,6 +104,7 @@ node video-tracker/cli.mjs read marketing <dossier>   # le brief, les médias, l
 node video-tracker/cli.mjs status marketing <dossier> "Reconstitution de l'écran ARC…"
 node video-tracker/cli.mjs music marketing <dossier> --init          # l'intention de la musique → videos/<dossier>/music.json
 node video-tracker/cli.mjs music marketing <dossier>                # la compose sur le montage, et imprime la ligne pour plan.ts
+node video-tracker/cli.mjs voice formation <dossier> [--estimate] [--only=a,b] [--force]   # la voix off, phrase par phrase, et voice.json
 node video-tracker/cli.mjs images marketing <dossier>                # rend les 9 images depuis social.tsx et les met dans la page
 node video-tracker/cli.mjs publications marketing <dossier> --init   # le squelette → videos/<dossier>/publications.json
 node video-tracker/cli.mjs publications marketing <dossier>          # le valide et le publie dans la page

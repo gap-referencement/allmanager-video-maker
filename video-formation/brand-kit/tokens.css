@@ -1,0 +1,196 @@
+/*
+ * All Manager — jetons de marque générés.
+ * Source technique unique : build-brand-kit.mjs. Ne pas modifier ce fichier.
+ * Version : 2.3.0 · référence humaine SHA-256 : 9fdfa624ee55bb51961f46084c8e131050d9a0744250406e42531d59980b2ca1.
+ * ACTUEL = miroir du site ; CIBLE = décisions adoptées ; AUDIT LOCAL = réservé à Audit ; CANDIDAT = P-05/P-06 encore ouverts.
+ */
+
+:root {
+  /* ACTUEL — identité et composants du site public */
+  --am-current-color-action: #4C68FF;
+  --am-current-color-navy: #112359;
+  --am-current-color-text: #384B78;
+  --am-current-color-page: #F9FAFD;
+  --am-current-color-card: #FFFFFF;
+  --am-current-color-border: #DCE0EA;
+  --am-current-color-blue-light: #A4ADFF;
+  --am-current-color-cyan: #9FE2FF;
+  --am-current-color-lavender: #E1E4FF;
+  --am-current-color-orange: #FFA87B;
+  --am-current-color-gold: #FFD178;
+  --am-current-color-green: #14CA74;
+  --am-current-gradient-blue: linear-gradient(135deg, var(--am-current-color-action) 0%, var(--am-current-color-blue-light) 100%);
+  --am-current-gradient-warm: linear-gradient(135deg, var(--am-current-color-orange) 0%, var(--am-current-color-gold) 100%);
+  --am-current-font-family-brand: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --am-current-font-weight-w300: 300;
+  --am-current-font-weight-w400: 400;
+  --am-current-font-weight-w500: 500;
+  --am-current-font-weight-w600: 600;
+  --am-current-font-weight-w700: 700;
+  --am-current-type-h1-desktop: 60px;
+  --am-current-type-h1-tablet: 48px;
+  --am-current-type-h1-mobile: 38px;
+  --am-current-type-h1-small: 36px;
+  --am-current-type-h1-weight: 700;
+  --am-current-type-h2-desktop: 36px;
+  --am-current-type-h2-tablet: 28px;
+  --am-current-type-h2-mobile: 24px;
+  --am-current-type-h2-small: 24px;
+  --am-current-type-h2-weight: 700;
+  --am-current-type-body-desktop: 18px;
+  --am-current-type-body-tablet: 18px;
+  --am-current-type-body-mobile: 16px;
+  --am-current-type-body-small: 16px;
+  --am-current-type-body-weight: 500;
+  --am-current-type-button-desktop: 18px;
+  --am-current-type-button-tablet: 18px;
+  --am-current-type-button-mobile: 16px;
+  --am-current-type-button-small: 16px;
+  --am-current-type-button-weight: 500;
+  --am-current-layout-breakpoint-desktop-min: 992px;
+  --am-current-layout-breakpoint-tablet-max: 991px;
+  --am-current-layout-breakpoint-mobile-max: 767px;
+  --am-current-layout-breakpoint-small-max: 479px;
+  --am-current-layout-container-max-width: 1272px;
+  --am-current-logo-site-header-max-width: 118px;
+  --am-current-space-s004: 4px;
+  --am-current-space-s006: 6px;
+  --am-current-space-s008: 8px;
+  --am-current-space-s012: 12px;
+  --am-current-space-s016: 16px;
+  --am-current-space-s024: 24px;
+  --am-current-space-s032: 32px;
+  --am-current-space-s040: 40px;
+  --am-current-space-s048: 48px;
+  --am-current-space-s064: 64px;
+  --am-current-space-s080: 80px;
+  --am-current-space-s100: 100px;
+  --am-current-space-s120: 120px;
+  --am-current-radius-card-desktop: 24px;
+  --am-current-radius-card-tablet: 18px;
+  --am-current-radius-card-mobile: 16px;
+  --am-current-radius-button-primary: 42px;
+  --am-current-radius-button-secondary: 32px;
+  --am-current-shadow-card: 0px 2px 2px 0px rgb(101 133 215 / 0.058824), 0px 0.5px 0.5px 0px rgb(35 77 158 / 0.058824);
+  --am-current-shadow-button-primary: 0px 4px 8px 0px rgb(164 173 255 / 0.101961);
+  --am-current-shadow-button-secondary: 0px 1px 3px 0px rgb(25 33 61 / 0.101961);
+  --am-current-component-button-primary-background: var(--am-current-color-action);
+  --am-current-component-button-primary-text: var(--am-current-color-card);
+  --am-current-component-button-primary-radius: var(--am-current-radius-button-primary);
+  --am-current-component-button-primary-padding-block: 10px;
+  --am-current-component-button-primary-padding-inline: 20px;
+  --am-current-component-button-primary-shadow: var(--am-current-shadow-button-primary);
+  --am-current-component-button-secondary-background: rgb(255 255 255 / 0);
+  --am-current-component-button-secondary-text: var(--am-current-color-navy);
+  --am-current-component-button-secondary-border-color: var(--am-current-color-border);
+  --am-current-component-button-secondary-border-width: 1px;
+  --am-current-component-button-secondary-radius: var(--am-current-radius-button-secondary);
+  --am-current-component-button-secondary-shadow: var(--am-current-shadow-button-secondary);
+  --am-current-component-card-background: var(--am-current-color-card);
+  --am-current-component-card-shadow: var(--am-current-shadow-card);
+  --am-current-motion-hover-scale: 0.94;
+  --am-current-motion-hover-duration: 300ms;
+
+  /* AUDIT LOCAL — ne pas généraliser */
+  --am-local-audit-status-proof-text: #005235;
+  --am-local-audit-status-proof-background: #C3F5DE;
+  --am-local-audit-status-price-text: #784500;
+  --am-local-audit-status-price-background: #FAEDBC;
+  --am-local-audit-status-sav-text: #922F0A;
+  --am-local-audit-status-sav-background: #FFD8C5;
+  --am-local-audit-status-barrier-text: #36338A;
+  --am-local-audit-status-barrier-background: #DEDFFF;
+  --am-local-audit-status-plan-text: #003B71;
+  --am-local-audit-status-plan-background: #BFEEFF;
+  --am-local-audit-color-header: #F9F9FD;
+  --am-local-audit-color-separator: #ECEFF6;
+  --am-local-audit-color-muted: #5D6C7B;
+
+  /* CIBLE ADOPTÉE — nouveaux supports et futures reprises */
+  --am-target-p01-color-action: #445DE5;
+  --am-target-p01-component-button-background: var(--am-target-p01-color-action);
+  --am-target-p01-component-button-text: var(--am-current-color-card);
+  --am-target-p02-logo-clear-space-symbol-height-ratio: 1;
+  --am-target-p02-logo-print-minimum-width-mm: 35mm;
+  --am-target-p03-component-button-background: var(--am-target-p01-color-action);
+  --am-target-p03-focus-color: var(--am-current-color-navy);
+  --am-target-p03-focus-width: 3px;
+  --am-target-p03-focus-offset: 4px;
+  --am-target-p03-hover-background: #4057D7;
+  --am-target-p03-pressed-translate-y: 1px;
+  --am-target-p03-pressed-background: #3348BE;
+  --am-target-p03-loading-indicator-size: 16px;
+  --am-target-p03-disabled-background: #E6E8EE;
+  --am-target-p03-disabled-text: #667085;
+  --am-target-p03-disabled-border: #C7CCD9;
+  --am-target-p03-target-minimum-comfort: 44px;
+  --am-target-p08-type-document-a4-title-pt: 24pt;
+  --am-target-p08-type-document-a4-section-pt: 18pt;
+  --am-target-p08-type-document-a4-body-pt: 13pt;
+  --am-target-p08-type-presentation16x9-title-pt: 32pt;
+  --am-target-p08-type-presentation16x9-body-pt: 20pt;
+  --am-target-p08-type-presentation16x9-footer-pt: 13pt;
+  --am-target-p08-type-email-title: 28px;
+  --am-target-p08-type-email-body: 16px;
+  --am-target-p08-type-email-note: 13px;
+  --am-target-p08-type-marketing-page-title: 28px;
+  --am-target-p08-type-marketing-page-body: 16px;
+  --am-target-p08-type-marketing-page-note: 13px;
+
+  /* CANDIDATS OUVERTS P-05 et P-06 — jamais actifs par défaut */
+  --am-candidate-p05-icon-size-compact: 20px;
+  --am-candidate-p05-icon-size-standard: 24px;
+  --am-candidate-p05-icon-stroke-width: 2px;
+  --am-candidate-p06-email-max-width: 640px;
+  --am-candidate-p06-presentation-aspect-ratio: 1.7777777777777777;
+  --am-candidate-p06-video-width: 1920px;
+  --am-candidate-p06-video-height: 1080px;
+  --am-candidate-p06-video-subtitle-size: 44px;
+  --am-candidate-p06-social-width: 1080px;
+  --am-candidate-p06-social-height: 1350px;
+
+  /* Alias responsive actuels ; aucune cible ni aucun candidat n'est branché dans le site actuel. */
+  --am-current-type-h1-responsive: var(--am-current-type-h1-desktop);
+  --am-current-type-h2-responsive: var(--am-current-type-h2-desktop);
+  --am-current-type-body-responsive: var(--am-current-type-body-desktop);
+  --am-current-type-button-responsive: var(--am-current-type-button-desktop);
+  --am-current-radius-card-responsive: var(--am-current-radius-card-desktop);
+  --am-current-motion-hover-scale-responsive: var(--am-current-motion-hover-scale);
+  --am-current-motion-hover-duration-responsive: var(--am-current-motion-hover-duration);
+}
+
+@media (max-width: 991px) {
+  :root {
+    --am-current-type-h1-responsive: var(--am-current-type-h1-tablet);
+    --am-current-type-h2-responsive: var(--am-current-type-h2-tablet);
+    --am-current-type-body-responsive: var(--am-current-type-body-tablet);
+    --am-current-type-button-responsive: var(--am-current-type-button-tablet);
+    --am-current-radius-card-responsive: var(--am-current-radius-card-tablet);
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --am-current-type-h1-responsive: var(--am-current-type-h1-mobile);
+    --am-current-type-h2-responsive: var(--am-current-type-h2-mobile);
+    --am-current-type-body-responsive: var(--am-current-type-body-mobile);
+    --am-current-type-button-responsive: var(--am-current-type-button-mobile);
+    --am-current-radius-card-responsive: var(--am-current-radius-card-mobile);
+  }
+}
+
+@media (max-width: 479px) {
+  :root {
+    --am-current-type-h1-responsive: var(--am-current-type-h1-small);
+    --am-current-type-h2-responsive: var(--am-current-type-h2-small);
+    --am-current-type-body-responsive: var(--am-current-type-body-small);
+    --am-current-type-button-responsive: var(--am-current-type-button-small);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --am-current-motion-hover-scale-responsive: 1;
+    --am-current-motion-hover-duration-responsive: 0ms;
+  }
+}

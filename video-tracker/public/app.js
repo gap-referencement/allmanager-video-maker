@@ -4,33 +4,40 @@
    L'état vient du serveur (SSE) : la page ne garde rien d'autre que ce qui est en cours de saisie. */
 import {
   CHANNELS,
-  CHANNEL_KEYS,
   IMAGE_FORMATS,
-  IMAGE_FORMAT_KEYS,
   KINDS,
+  KIND_KEYS,
   PHASES,
   PHASE_LABEL,
+  channelsOf,
   chapterAt,
   fmtSeconds,
   fmtTime,
+  hasMusic,
+  hasVoice,
+  imageFormatsOf,
+  isBlankAnswer,
+  itemsOf,
   plural,
+  publicationCountOf,
   slugify,
 } from '/shared.mjs';
 
 /**
- * Les six sections de la page, dans l'ordre du sommaire. Chacune tient dans une colonne
+ * Les sections de la page, dans l'ordre du sommaire — la musique ou la voix off selon le
+ * genre de la vidéo. Chacune tient dans une colonne
  * de droite ; le sommaire dit son état sans qu'on ait à l'ouvrir, et la section courante
  * reste dans l'adresse (`#images`) pour survivre à un rechargement.
  */
 const SECTIONS = [
   {key: 'video', label: 'La vidéo'},
   {key: 'musique', label: 'La musique'},
+  {key: 'voix', label: 'La voix off'},
   {key: 'images', label: 'Les images'},
   {key: 'publications', label: 'Les publications'},
   {key: 'brief', label: 'Le brief'},
   {key: 'journal', label: 'Le journal'},
 ];
-const SECTION_KEYS = SECTIONS.map((s) => s.key);
 
 // ---- Petits outils --------------------------------------------------------
 const el = (tag, attrs = {}, ...children) => {
@@ -82,6 +89,7 @@ const TABS = [
   {kind: null, href: '/', label: 'Toutes'},
   {kind: 'marketing', href: '/marketing', label: 'Vidéos marketing'},
   {kind: 'demo', href: '/demo', label: 'Démos produit'},
+  {kind: 'formation', href: '/formation', label: 'Vidéos de formation'},
 ];
 
 const home = async (only) => {
@@ -91,11 +99,11 @@ const home = async (only) => {
   app.append(
     el('header', {class: 'top'}, el('div', {class: 'top-inner'},
       el('a', {class: 'brand', href: '/'}, el('img', {src: '/brand/logo-horizontal.png', alt: 'All Manager'})),
-      el('div', {class: 'title'}, el('div', {class: 'kicker', text: 'Suivi des vidéos'}), el('h1', {text: heading.kind ? heading.label : 'Démos et vidéos marketing'})),
+      el('div', {class: 'title'}, el('div', {class: 'kicker', text: 'Suivi des vidéos'}), el('h1', {text: heading.kind ? heading.label : 'Démos, vidéos marketing et formations'})),
       el('nav', {class: 'switch tabs'}, TABS.map((t) => el('a', {class: t.kind === only ? 'on' : '', href: t.href, text: t.label}))))),
     el('main', {class: 'wrap'},
       el('section', {class: 'card'}, el('h2', {text: 'Sur quelle vidéo voulez-vous travailler ?'}), list),
-      el('div', {class: 'how'}, 'Pour lancer une nouvelle vidéo, demandez-la à Claude Code : ', el('code', {text: '/video-marketing'}), ' pour une vidéo promotionnelle, ', el('code', {text: '/video-demo'}), ' pour une démo produit. Il vous renvoie le lien de sa page.'))
+      el('div', {class: 'how'}, 'Pour lancer une nouvelle vidéo, demandez-la à Claude Code : ', el('code', {text: '/video-marketing'}), ' pour une vidéo promotionnelle, ', el('code', {text: '/video-formation'}), ' pour une vidéo de formation, ', el('code', {text: '/video-demo'}), ' pour une démo produit. Il vous renvoie le lien de sa page.'))
   );
 
   const paintList = async () => {
@@ -134,9 +142,10 @@ const home = async (only) => {
   await paintList();
 };
 
-const route = /^\/(demo|marketing)\/([a-z0-9-]+)\/?$/.exec(location.pathname);
+const KIND_PATTERN = KIND_KEYS.join('|');
+const route = new RegExp(`^/(${KIND_PATTERN})/([a-z0-9-]+)/?$`).exec(location.pathname);
 if (!route) {
-  const onlyKind = /^\/(demo|marketing)\/?$/.exec(location.pathname)?.[1] ?? null;
+  const onlyKind = new RegExp(`^/(${KIND_PATTERN})/?$`).exec(location.pathname)?.[1] ?? null;
   home(onlyKind).catch((error) => toast(error.message, 'error'));
 } else {
   video(route[1], route[2]);
@@ -148,6 +157,11 @@ function video(kind, slug) {
   const post = (p, body) => api(p, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body ?? {})});
   const fileUrl = (name) => `/files/${kind}/${slug}/out/${encodeURIComponent(name)}`;
   const socialUrl = (name) => `/files/${kind}/${slug}/public/social/${encodeURIComponent(name)}`;
+  /** Ce que ce genre de vidéo porte : ses formats d'images, ses réseaux, et la musique ou la voix. */
+  const FORMATS = imageFormatsOf(kind);
+  const CHANS = channelsOf(kind);
+  const RAIL = SECTIONS.filter((s) => (s.key !== 'musique' || hasMusic(kind)) && (s.key !== 'voix' || hasVoice(kind)));
+  const RAIL_KEYS = RAIL.map((s) => s.key);
   const LOCAL_BRIEF = `tracker:${kind}/${slug}:brief`;
   /** Le fichier téléchargé porte le titre, pas l'identifiant du dossier. */
   const downloadName = () => slugify(S.title || slug) || slug;
@@ -168,9 +182,9 @@ function video(kind, slug) {
     confirmFinal: false,
     editing: null,
     track: null,
-    imageFormat: IMAGE_FORMAT_KEYS[0],
+    imageFormat: FORMATS[0],
     imageSet: null,
-    channel: CHANNEL_KEYS[0],
+    channel: CHANS[0],
   };
   const dom = {};
 
@@ -213,6 +227,7 @@ function video(kind, slug) {
     dom.stage = buildStage();
     dom.commentsCard = el('section', {class: 'card', hidden: true});
     dom.musicCard = buildMusic();
+    dom.voiceCard = buildVoice();
     dom.imagesCard = buildImages();
     dom.publicationsCard = buildPublications();
     dom.finalCard = el('section', {class: 'card final-card', hidden: true});
@@ -221,7 +236,7 @@ function video(kind, slug) {
 
     dom.rail = el('nav', {class: 'rail'});
     dom.sections = el('div', {class: 'sections'},
-      dom.stage, dom.commentsCard, dom.finalCard, dom.musicCard, dom.imagesCard, dom.publicationsCard, dom.brief, dom.media, dom.journal);
+      dom.stage, dom.commentsCard, dom.finalCard, dom.musicCard, dom.voiceCard, dom.imagesCard, dom.publicationsCard, dom.brief, dom.media, dom.journal);
     app.append(el('main', {class: 'wrap'}, dom.banner, el('div', {class: 'two'}, dom.rail, dom.sections)));
   };
 
@@ -237,24 +252,29 @@ function video(kind, slug) {
         return {sub: `Brouillon ${draft.n}${open ? ` · ${plural(open, 'commentaire')}` : ''}`};
       }
       case 'musique': {
-        if (S.answers && S.answers.music === false) return {sub: "le brief n'en veut pas", off: true};
+        if (!hasMusic(kind) || (S.answers && S.answers.music === false)) return {sub: "le brief n'en veut pas", off: true};
         const track = musicTracks()[musicTracks().length - 1];
         return track ? {sub: `Musique ${track.n}`} : {sub: 'pas encore composée', off: true};
+      }
+      case 'voix': {
+        const voice = S.voice;
+        if (!voice) return {sub: 'pas encore générée', off: true};
+        return {sub: voice.estimated ? `${voice.name} · ${plural(voice.estimated, 'phrase')} à générer` : `${voice.name} · ${plural(voice.segments, 'phrase')}`};
       }
       case 'images': {
         const set = latestImages();
         if (!set) return {sub: 'avec le premier brouillon', off: true};
-        return {sub: `${plural(set.items.length, 'proposition')} · ${plural(set.items.length * IMAGE_FORMAT_KEYS.length, 'fichier')}`};
+        return {sub: `${plural(set.items.length, 'proposition')} · ${plural(set.items.length * FORMATS.length, 'fichier')}`};
       }
       case 'publications': {
         const set = latestPublications();
         if (!set) return {sub: 'à la finale', off: true};
-        return {sub: CHANNEL_KEYS.map((c) => `${(set[c] ?? []).length} ${CHANNELS[c].label}`).join(' · ')};
+        return {sub: CHANS.map((c) => `${(set[c] ?? []).length} ${CHANNELS[c].label}`).join(' · ')};
       }
       case 'brief': {
         if (!S.answers) return {sub: 'à remplir'};
         const media = S.media.length + S.links.length;
-        return {sub: `${plural(Object.keys(S.answers).length, 'réponse')}${media ? ` · ${plural(media, 'média')}` : ''}`};
+        return {sub: `${plural(Q.filter((q) => !isBlankAnswer(q, S.answers[q.key])).length, 'réponse')}${media ? ` · ${plural(media, 'média')}` : ''}`};
       }
       default:
         return {sub: plural(S.journal.length, 'étape'), off: true};
@@ -263,7 +283,7 @@ function video(kind, slug) {
 
   /** La section ouverte : celle qu'on a choisie, sinon le brief tant qu'il n'est pas envoyé. */
   const currentSection = () => {
-    if (ui.section && SECTION_KEYS.includes(ui.section)) return ui.section;
+    if (ui.section && RAIL_KEYS.includes(ui.section)) return ui.section;
     return S.phase === 'brief' ? 'brief' : 'video';
   };
 
@@ -276,7 +296,7 @@ function video(kind, slug) {
 
   const paintRail = () => {
     const current = currentSection();
-    fill(dom.rail, SECTIONS.map(({key, label}) => {
+    fill(dom.rail, RAIL.map(({key, label}) => {
       const {sub, off} = sectionState(key);
       return el('button', {
         class: `item${key === current ? ' on' : off ? ' off' : ''}`,
@@ -295,6 +315,7 @@ function video(kind, slug) {
   const SECTION_CARDS = () => ({
     video: [dom.stage, dom.commentsCard, dom.finalCard, dom.media],
     musique: [dom.musicCard],
+    voix: [dom.voiceCard],
     images: [dom.imagesCard],
     publications: [dom.publicationsCard],
     brief: [dom.brief, dom.media],
@@ -322,6 +343,10 @@ function video(kind, slug) {
       } else if (q.type === 'checkbox') {
         const input = el('input', {type: 'checkbox', name: q.key, id: `q-${q.key}`});
         field.append(el('div', {class: 'radios one'}, el('label', {class: 'radio', for: input.id}, input, el('span', {class: 'radio-body'}, el('b', {text: q.box ?? 'Oui'})))));
+      } else if (q.type === 'items') {
+        const rows = el('ol', {class: 'items', 'data-items': q.key});
+        const add = el('button', {type: 'button', class: 'btn ghost', text: `+ ${q.item?.add ?? 'Ajouter une ligne'}`, onclick: () => { rows.append(itemRow(q)); checkForm(); rows.lastChild.querySelector('input').focus(); }});
+        field.append(rows, add);
       } else if (q.type === 'textarea') {
         field.append(el('textarea', {id: `q-${q.key}`, name: q.key, rows: q.rows ?? 4, placeholder: q.placeholder}));
       } else {
@@ -335,12 +360,35 @@ function video(kind, slug) {
     form.addEventListener('input', () => { saveLocalBrief(); checkForm(); });
     return form;
   };
+  /** Une ligne d'une liste : un nom, une description, et de quoi la retirer. */
+  const itemRow = (q, value = {}) => {
+    const row = el('li', {class: 'item-row'});
+    const name = el('input', {type: 'text', 'data-part': 'name', 'aria-label': q.item?.name, placeholder: q.item?.namePlaceholder ?? q.item?.name});
+    const description = el('textarea', {'data-part': 'description', rows: 2, 'aria-label': q.item?.description, placeholder: q.item?.descriptionPlaceholder ?? q.item?.description});
+    name.value = value.name ?? '';
+    description.value = value.description ?? '';
+    const drop = el('button', {type: 'button', class: 'x', title: 'Retirer cette ligne', text: '×', onclick: () => {
+      const list = row.parentNode;
+      row.remove();
+      if (!list.children.length) list.append(itemRow(q));
+      saveLocalBrief();
+      checkForm();
+    }});
+    row.append(el('div', {class: 'item-line'}, el('div', {class: 'item-fields'}, name, description), drop));
+    return row;
+  };
+  const itemsList = (key) => dom.form.querySelector(`[data-items="${CSS.escape(key)}"]`);
+  const itemValues = (key) => [...(itemsList(key)?.children ?? [])].map((row) => ({
+    name: row.querySelector('[data-part="name"]').value,
+    description: row.querySelector('[data-part="description"]').value,
+  }));
   const field = (key) => dom.form.querySelector(`[name="${CSS.escape(key)}"]`);
   const formValues = () => {
     const values = {};
     for (const q of Q) {
       if (q.type === 'radio') values[q.key] = dom.form.querySelector(`input[name="${CSS.escape(q.key)}"]:checked`)?.value ?? '';
       else if (q.type === 'checkbox') values[q.key] = Boolean(field(q.key)?.checked);
+      else if (q.type === 'items') values[q.key] = itemValues(q.key);
       else values[q.key] = field(q.key)?.value ?? '';
     }
     return values;
@@ -352,6 +400,10 @@ function video(kind, slug) {
         for (const input of dom.form.querySelectorAll(`input[name="${CSS.escape(q.key)}"]`)) input.checked = input.value === value;
       } else if (q.type === 'checkbox') {
         if (field(q.key)) field(q.key).checked = value !== false && value !== '';
+      } else if (q.type === 'items') {
+        // Toujours une ligne vide au bout : on voit où écrire la suivante.
+        const rows = Array.isArray(value) && value.length ? value : [{}];
+        fill(itemsList(q.key), rows.map((row) => itemRow(q, row)));
       } else if (field(q.key)) {
         field(q.key).value = value;
       }
@@ -366,7 +418,7 @@ function video(kind, slug) {
   };
   const checkForm = () => {
     const values = formValues();
-    dom.submitBrief.disabled = Q.some((q) => q.required && !String(values[q.key] ?? '').trim());
+    dom.submitBrief.disabled = Q.some((q) => q.required && isBlankAnswer(q, values[q.key]));
   };
   let formFilledFor;
   const syncForm = () => {
@@ -547,7 +599,8 @@ function video(kind, slug) {
   };
   /** Une réponse telle qu'elle se lit : le libellé de l'option, pas sa valeur. */
   const answerLabel = (q, value) => {
-    if (value == null || String(value).trim() === '') return '';
+    if (value == null || isBlankAnswer(q, value)) return '';
+    if (q.type === 'items') return itemsOf(value).map((item, i) => `${i + 1}. ${item.name}${item.description ? ` — ${item.description}` : ''}`).join('\n');
     if (q.type === 'radio') return q.options.find((o) => o.value === value)?.label ?? String(value);
     if (q.type === 'checkbox') return value === false ? 'non' : (q.box ?? 'oui');
     return String(value).trim();
@@ -680,7 +733,7 @@ function video(kind, slug) {
     dom.actionsNote.textContent = working()
       ? 'Claude travaille — ce que vous ajoutez maintenant partira avec le prochain traitement.'
       : ui.confirmFinal
-        ? 'Claude rend la vidéo en 4K, la contrôle, puis écrit 5 posts LinkedIn et 5 contenus YouTube. Les images, elles, sont déjà faites.'
+        ? `Claude rend la vidéo en 4K, la contrôle, puis écrit ${CHANS.map((c) => `${plural(publicationCountOf(kind), CHANNELS[c].unit)} ${CHANNELS[c].label}`).join(' et ')}. Les images, elles, sont déjà faites.`
         : S.phase === 'done' && open
           ? 'Des retouches sur la finale : Claude les traitera puis rendra un nouveau brouillon.'
           : '';
@@ -724,7 +777,7 @@ function video(kind, slug) {
     }
   }
   const paintMusic = () => {
-    const wanted = S.answers ? S.answers.music !== false : true;
+    const wanted = hasMusic(kind) && (S.answers ? S.answers.music !== false : true);
     dom.musicCard.hidden = !wanted || S.drafts.length === 0;
     if (dom.musicCard.hidden) return;
     const tracks = musicTracks();
@@ -756,6 +809,46 @@ function video(kind, slug) {
       : current
         ? ''
         : 'Elle arrivera avec le prochain brouillon ; dites dès maintenant ce que vous voulez entendre.';
+  };
+
+  // ---- La voix off -----------------------------------------------------------
+  // Le texte que la voix dit, phrase par phrase, avec de quoi l'écouter. Il n'y a rien à
+  // saisir ici : une phrase à changer se dit en commentaire sur la vidéo, à l'endroit où
+  // on l'entend — Claude ne régénère que celle-là.
+  const voiceUrl = (name) => `/files/${kind}/${slug}/public/voice/${encodeURIComponent(name)}`;
+  const buildVoice = () => {
+    const section = el('section', {class: 'card voice-card', hidden: true});
+    dom.voiceCount = el('span', {class: 'count'});
+    dom.voiceEmpty = el('p', {class: 'empty'});
+    dom.voiceList = el('ol', {class: 'voice-list'});
+    section.append(
+      el('h2', {}, 'La voix off', dom.voiceCount),
+      el('p', {class: 'hint', text: 'Ce que dit la voix, phrase par phrase. Les sous-titres en sont tirés. Pour changer une phrase, mettez la vidéo en pause là où vous l’entendez et écrivez ce qu’il faut dire à la place.'}),
+      dom.voiceEmpty,
+      dom.voiceList
+    );
+    return section;
+  };
+  let shownVoice = '';
+  const paintVoice = () => {
+    dom.voiceCard.hidden = !hasVoice(kind);
+    if (dom.voiceCard.hidden) return;
+    const voice = S.voice;
+    dom.voiceEmpty.hidden = Boolean(voice);
+    dom.voiceList.hidden = !voice;
+    dom.voiceEmpty.textContent = 'Pas encore de voix : Claude écrit le texte d’après votre brief, puis la génère.';
+    dom.voiceCount.textContent = voice ? (voice.estimated ? `${voice.name} · ${plural(voice.estimated, 'phrase')} à générer` : `${voice.name} · ${fmtSeconds(voice.seconds)} de parole`) : 'pas encore';
+    dom.voiceCount.className = `count${voice && !voice.estimated ? ' ok' : ''}`;
+    if (!voice) return;
+    // Un repaint ne doit pas couper une phrase en cours d'écoute : on ne remonte la liste que si elle a changé.
+    const stamp = JSON.stringify(voice.lines);
+    if (stamp === shownVoice) return;
+    shownVoice = stamp;
+    fill(dom.voiceList, (voice.lines ?? []).map((line) => el('li', {},
+      el('p', {text: line.text}),
+      line.file
+        ? el('audio', {controls: true, preload: 'none', src: voiceUrl(line.file)})
+        : el('small', {text: `pas encore générée — environ ${fmtSeconds(line.duration)}`}))));
   };
 
   // ---- Les commentaires -----------------------------------------------------
@@ -885,15 +978,15 @@ function video(kind, slug) {
     dom.imagesEmpty.textContent = "Pas encore d'images : Claude les compose avec le premier brouillon, sur le même montage.";
     for (const node of [dom.imagesTools, dom.imagesList, dom.imagesFoot]) node.hidden = !has;
     dom.imagesCount.textContent = has
-      ? `${plural(set.items.length, 'proposition')} × ${plural(IMAGE_FORMAT_KEYS.length, 'format')}`
+      ? `${plural(set.items.length, 'proposition')} × ${plural(FORMATS.length, 'format')}`
       : 'pas encore';
     dom.imagesCount.className = `count${has ? ' ok' : ''}`;
     if (!has) return;
 
-    if (!IMAGE_FORMAT_KEYS.includes(ui.imageFormat)) ui.imageFormat = IMAGE_FORMAT_KEYS[0];
+    if (!FORMATS.includes(ui.imageFormat)) ui.imageFormat = FORMATS[0];
     const format = ui.imageFormat;
     const {width, height} = IMAGE_FORMATS[format];
-    fill(dom.imagesFormats, IMAGE_FORMAT_KEYS.map((key) =>
+    fill(dom.imagesFormats, FORMATS.map((key) =>
       el('button', {
         class: key === format ? 'on' : '',
         type: 'button',
@@ -933,7 +1026,7 @@ function video(kind, slug) {
     dom.imagesAsk.disabled = working();
     dom.imagesNote.textContent = working()
       ? 'Claude travaille — votre demande partira avec le prochain traitement.'
-      : 'Claude les refait sur le même montage et remet les neuf ici.';
+      : 'Claude les refait sur le même montage et les remet ici.';
   };
 
   // ---- Les publications ---------------------------------------------------------
@@ -1010,14 +1103,14 @@ function video(kind, slug) {
     dom.pubEmpty.hidden = has;
     dom.pubEmpty.textContent = 'Pas encore de publications : Claude les écrit au moment du rendu final, avec la vidéo et les images sous les yeux.';
     for (const node of [dom.pubTabs, dom.pubList, dom.pubFoot]) node.hidden = !has;
-    const total = has ? CHANNEL_KEYS.reduce((n, c) => n + (set[c] ?? []).length, 0) : 0;
+    const total = has ? CHANS.reduce((n, c) => n + (set[c] ?? []).length, 0) : 0;
     dom.pubCount.textContent = has ? plural(total, 'proposition') : 'à la finale';
     dom.pubCount.className = `count${has ? ' ok' : ''}`;
     if (!has) return;
 
-    if (!CHANNEL_KEYS.includes(ui.channel)) ui.channel = CHANNEL_KEYS[0];
+    if (!CHANS.includes(ui.channel)) ui.channel = CHANS[0];
     const channel = ui.channel;
-    fill(dom.pubTabs, CHANNEL_KEYS.map((key) =>
+    fill(dom.pubTabs, CHANS.map((key) =>
       el('button', {
         class: key === channel ? 'on' : '',
         type: 'button',
@@ -1124,6 +1217,7 @@ function video(kind, slug) {
     paintStage();
     paintComments();
     paintMusic();
+    paintVoice();
     paintImages();
     paintPublications();
     paintFinal();
@@ -1151,12 +1245,12 @@ function video(kind, slug) {
     S = adopt(data.state); P = data.progress; Q = data.questions; HINTS = data.mediaHints; LABEL = data.label; UNIT = data.unit;
     mount();
     const wanted = location.hash.slice(1);
-    if (SECTION_KEYS.includes(wanted)) ui.section = wanted;
+    if (RAIL_KEYS.includes(wanted)) ui.section = wanted;
     dom.media.addEventListener('toggle', () => { dom.media.dataset.touched = '1'; });
     paint();
     window.addEventListener('hashchange', () => {
       const to = location.hash.slice(1);
-      if (SECTION_KEYS.includes(to) && to !== ui.section) {
+      if (RAIL_KEYS.includes(to) && to !== ui.section) {
         ui.section = to;
         paint();
       }

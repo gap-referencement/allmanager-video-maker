@@ -9,6 +9,7 @@
  *   node video-tracker/cli.mjs read    <kind> <slug> [--all]        le brief, les médias, les commentaires ouverts (et acquitte la demande)
  *   node video-tracker/cli.mjs status  <kind> <slug> "<texte>"      ce que Claude est en train de faire — affiché dans le loader
  *   node video-tracker/cli.mjs music   <kind> <slug> [--init] [--dry] [--note="…"]  compose la musique sur le montage
+ *   node video-tracker/cli.mjs voice   <kind> <slug> [--estimate] [--only=a,b] [--force]  génère la voix off et ses sous-titres
  *   node video-tracker/cli.mjs images  <kind> <slug> [--note="…"]   rend les images de contexte (3 propositions × 3 formats)
  *   node video-tracker/cli.mjs publications <kind> <slug> [--init]  publie les 5 posts LinkedIn et 5 contenus YouTube
  *   node video-tracker/cli.mjs render  <kind> <slug> draft|final [--scale=2] [--no-qa]
@@ -19,7 +20,7 @@
  *   node video-tracker/cli.mjs delete  <kind> <slug> [--all] [--force]  retire une vidéo du suivi
  *   node video-tracker/cli.mjs stop                                 arrête le serveur
  *
- * <kind> = demo | marketing. Toutes les commandes acceptent aussi le chemin d'une vidéo
+ * <kind> = demo | marketing | formation. Toutes les commandes acceptent aussi le chemin d'une vidéo
  * à la place de `<kind> <slug>`, et retrouvent une vidéo renommée sous son ancien nom.
  */
 import {spawn, spawnSync} from 'node:child_process';
@@ -29,6 +30,7 @@ import path from 'node:path';
 import * as L from './lib.mjs';
 import * as M from './music.mjs';
 import {QUESTIONS} from './questions.mjs';
+import * as V from './voice.mjs';
 
 const NODE_BIN = path.dirname(process.execPath);
 
@@ -96,13 +98,14 @@ const die = (message, code = 2) => {
 const usage = () =>
   die(
     [
-      'usage : node video-tracker/cli.mjs <commande> <demo|marketing> [<dossier>] …',
+      `usage : node video-tracker/cli.mjs <commande> <${L.KIND_KEYS.join('|')}> [<dossier>] …`,
       '  start <kind> [<dossier>] [--no-open]   ouvrir le suivi (sans dossier : il est tiré au sort) → imprime LE LIEN',
       '  list                                   les vidéos suivies, avec leur titre et leur lien',
       '  events <kind> <slug>                   suivre les demandes (Monitor, persistent)',
       '  read <kind> <slug> [--all]             lire le brief / les commentaires ouverts',
       '  status <kind> <slug> "<texte>"         dire ce qui se passe',
       '  music <kind> <slug> [--init] [--dry] [--note="…"]   composer la musique sur le montage',
+      '  voice <kind> <slug> [--estimate] [--only=a,b] [--force]   générer la voix off (formation) et ses sous-titres',
       '  images <kind> <slug> [--note="…"]      rendre les images de contexte depuis social.tsx',
       '  publications <kind> <slug> [--init]    publier publications.json dans la page',
       '  render <kind> <slug> draft|final [--scale=2] [--no-qa] [--no-music-check]',
@@ -116,7 +119,7 @@ const usage = () =>
 const target = () => {
   const viaPath = L.fromPath(kindArg) ?? L.fromPath(slugArg);
   const {kind, slug} = viaPath ?? {kind: kindArg, slug: slugArg};
-  if (!L.isKind(kind)) die(`genre inconnu : ${kind ?? '(vide)'} — demo ou marketing`);
+  if (!L.isKind(kind)) die(`genre inconnu : ${kind ?? '(vide)'} — ${L.KIND_KEYS.join(', ')}`);
   if (!L.isSlug(slug)) die(`nom de dossier invalide : ${slug ?? '(vide)'} — minuscules, chiffres et tirets`);
   // Le dossier a pu être renommé quand le brief a donné son nom à la vidéo.
   return {kind, slug: L.currentSlug(kind, slug) ?? slug};
@@ -188,7 +191,7 @@ const startTarget = () => {
   if (viaPath) return viaPath;
   if (!L.isKind(kindArg)) {
     die(
-      `je ne sais pas de quelle vidéo il s'agit : ${kindArg ?? '(vide)'} — un genre (demo|marketing) ou le chemin d'une vidéo`
+      `je ne sais pas de quelle vidéo il s'agit : ${kindArg ?? '(vide)'} — un genre (${L.KIND_KEYS.join('|')}) ou le chemin d'une vidéo`
     );
   }
   const slug = slugArg === undefined ? L.newSlug(kindArg) : slugArg;
@@ -528,7 +531,16 @@ const read = () => {
     out.push(`## Brief (${state.answeredAt?.slice(0, 16).replace('T', ' ')})`);
     for (const q of QUESTIONS[kind]) {
       const value = state.answers[q.key];
-      if (value == null || String(value).trim() === '') continue;
+      if (value == null || L.isBlankAnswer(q, value)) continue;
+      if (q.type === 'items') {
+        out.push(`**${q.label}**`);
+        L.itemsOf(value).forEach((item, i) => {
+          out.push(
+            `> ${i + 1}. **${item.name}**${item.description ? ` — ${item.description.replaceAll('\n', ' ')}` : ''}`
+          );
+        });
+        continue;
+      }
       const label =
         q.type === 'radio'
           ? (q.options.find((o) => o.value === value)?.label ?? value)
@@ -587,7 +599,7 @@ const read = () => {
     for (const c of shown) out.push(describeComment(state, c));
     out.push('');
     out.push(
-      `_les temps sont ceux du rendu ; le temps local est compté depuis le début de ${kind === 'demo' ? 'la scène' : 'du chapitre'} (plan.ts)_`
+      `_les temps sont ceux du rendu ; le temps local est compté depuis le début ${L.unitName(kind) === 'scène' ? 'de la scène' : 'du chapitre'} (plan.ts)_`
     );
     out.push('');
   } else {
@@ -595,8 +607,26 @@ const read = () => {
   }
 
   const track = state.music.tracks[state.music.tracks.length - 1] ?? null;
-  const wantsMusic = state.answers ? state.answers.music !== false : true;
-  if (state.answers || track || state.music.request) {
+  const wantsMusic = L.hasMusic(kind) && (state.answers ? state.answers.music !== false : true);
+  if (L.hasVoice(kind)) {
+    out.push('## Voix off');
+    const voice = state.voice;
+    const wanted = V.VOICES[state.answers?.voice]?.name;
+    if (!voice) {
+      out.push(
+        `_pas encore générée${wanted ? ` — le brief demande ${wanted} (\`"voice": "${state.answers.voice}"\` dans narration.json)` : ''} : écrire \`${L.rel(V.narrationPath(kind, slug))}\`, puis \`${cliPath} voice ${kind} ${slug}\`_`
+      );
+    } else {
+      out.push(
+        `- ${voice.name} (${voice.model}) — ${plural(voice.segments, 'phrase')}, ${voice.seconds.toFixed(1)} s de parole${voice.estimated ? ` — **${voice.estimated} encore estimée(s)** : la finale les refusera` : ''}`
+      );
+      out.push(
+        `_le texte : ${L.rel(V.narrationPath(kind, slug))} ; changer une phrase puis relancer \`voice\` ne régénère que celle-là_`
+      );
+    }
+    out.push('');
+  }
+  if (L.hasMusic(kind) && (state.answers || track || state.music.request)) {
     out.push('## Musique');
     if (!wantsMusic) {
       out.push('_le brief n’en veut pas : pas de `MUSIC` dans le plan, et le rendu doit rester muet_');
@@ -642,7 +672,7 @@ const read = () => {
   if (pubSet || state.publications.request) {
     out.push('## Publications');
     if (pubSet) {
-      for (const channel of L.CHANNEL_KEYS) {
+      for (const channel of L.channelsOf(kind)) {
         out.push(
           `- ${L.CHANNELS[channel].label} : ${plural((pubSet[channel] ?? []).length, L.CHANNELS[channel].unit)}`
         );
@@ -686,7 +716,9 @@ const read = () => {
   }
   if (pending.answers) {
     out.push(
-      `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; puis les images (\`social.tsx\` puis \`${cliPath} images ${kind} ${slug}\`) et \`${cliPath} render ${kind} ${slug} draft\``
+      L.hasVoice(kind)
+        ? `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; écrire le texte de la voix (\`narration.json\`), \`${cliPath} voice ${kind} ${slug}\`, caler le montage dessus ; puis les images (\`social.tsx\` puis \`${cliPath} images ${kind} ${slug}\`) et \`${cliPath} render ${kind} ${slug} draft\``
+        : `- fabriquer la vidéo d'après le brief, en narrant : \`${cliPath} status ${kind} ${slug} "…"\` ; puis les images (\`social.tsx\` puis \`${cliPath} images ${kind} ${slug}\`) et \`${cliPath} render ${kind} ${slug} draft\``
     );
   }
   if (!Object.values(pending).some(Boolean) && !open.length) {
@@ -922,6 +954,15 @@ const render = async () => {
     if (which === 'final') die(`✗ ${mismatch} — ${fix}`, 1);
     console.error(`⚠ ${mismatch} — ${fix}`);
   }
+  const estimated = plan.voice?.estimated ?? 0;
+  if (estimated) {
+    const fix = `générer la voix : ${cliPath} voice ${kind} ${slug}`;
+    if (which === 'final')
+      die(`✗ ${plural(estimated, 'phrase')} de la voix off encore estimée${estimated > 1 ? 's' : ''} — ${fix}`, 1);
+    console.error(
+      `⚠ ${plural(estimated, 'phrase')} sans voix (estimée${estimated > 1 ? 's' : ''}) : ce brouillon sera en partie muet — ${fix}`
+    );
+  }
   const totalFrames = Math.round((plan.duration ?? 0) * (plan.fps ?? 30));
 
   const n = L.nextDraftNumber(state);
@@ -932,8 +973,9 @@ const render = async () => {
   const args = ['run', '-s', which, '--', slug, `videos/${slug}/out/${name}.mp4`];
   args.push(`--port=${await freePort()}`);
   if (scale && scale !== 1) args.push(`--scale=${scale}`);
-  // Sans musique déclarée, Remotion pose quand même une piste silencieuse : on ne livre pas ça.
-  if (!plan.music) args.push('--muted');
+  // Sans musique ni voix, Remotion pose quand même une piste silencieuse : on ne livre pas ça.
+  const voiced = (plan.voice?.segments ?? 0) - estimated > 0;
+  if (!plan.music && !voiced) args.push('--muted');
 
   const label =
     which === 'draft'
@@ -959,6 +1001,9 @@ const render = async () => {
   }
 
   const meta = probe(file);
+  // Les sous-titres de CE rendu, à déposer sur YouTube avec lui : ils viennent de la voix, à l'horloge du rendu.
+  const subtitles = plan.voice?.track?.length ? `${name}.srt` : null;
+  if (subtitles) fs.writeFileSync(path.join(out, subtitles), V.srtOf(plan.voice.track));
   // La piste que CE rendu joue : sans elle, la page ne peut pas dire laquelle on entend.
   const played = plan.music?.source === 'generated' ? path.basename(String(plan.music.file)) : null;
   L.writeProgress(kind, slug, null);
@@ -973,6 +1018,7 @@ const render = async () => {
         fps: plan.fps,
         chapters: plan.chapters,
         music: played,
+        subtitles,
         ...meta,
       });
       s.phase = 'review';
@@ -1031,6 +1077,7 @@ const render = async () => {
       fps: plan.fps,
       chapters: plan.chapters,
       music: played,
+      subtitles,
       qa,
       ...meta,
     };
@@ -1185,6 +1232,154 @@ const music = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// voice : la voix off d'une formation, et ses sous-titres
+// ---------------------------------------------------------------------------
+/**
+ * Génère la voix phrase par phrase, d'après `videos/<slug>/narration.json`, et écrit ce
+ * que le montage lit : `videos/<slug>/voice.json` — par phrase, le fichier, sa durée
+ * mesurée, ses sous-titres datés. Une phrase dont le texte n'a pas bougé n'est pas
+ * régénérée : corriger un mot ne coûte que sa phrase.
+ *
+ *   --estimate   ne rien générer : des durées déduites du texte, pour écrire le montage d'abord
+ *   --only=a,b   ne générer que ces phrases (les autres restent telles quelles, ou estimées)
+ *   --force      régénérer même ce qui n'a pas changé — une autre prise de la même phrase
+ */
+const voice = async () => {
+  const {kind, slug} = target();
+  if (!L.hasVoice(kind))
+    die(`une ${L.KINDS[kind].label.toLowerCase()} n'a pas de voix off — c'est le propre des vidéos de formation`);
+  const state = L.readState(kind, slug);
+  if (!state) die(`pas de suivi pour ${kind}/${slug}`);
+
+  let narration;
+  try {
+    narration = V.readNarration(kind, slug, state.answers?.voice ?? null);
+  } catch (error) {
+    die(error.message, 1);
+  }
+  const chosen = V.VOICES[narration.voice];
+  const only =
+    typeof flags.only === 'string'
+      ? flags.only
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : null;
+  const unknown = (only ?? []).filter((id) => !narration.segments.some((s) => s.id === id));
+  if (unknown.length) die(`--only : phrase(s) inconnue(s) de narration.json : ${unknown.join(', ')}`);
+
+  const dir = V.voiceDir(kind, slug);
+  const previous = V.readVoice(kind, slug);
+  const todo = V.planOf(narration, previous, {
+    estimateOnly: Boolean(flags.estimate),
+    force: Boolean(flags.force),
+    only,
+    hasFile: (name) => fs.existsSync(path.join(dir, name)),
+  });
+  const toGenerate = todo.filter((t) => t.action === 'generate');
+  const characters = toGenerate.reduce((sum, t) => sum + t.text.length, 0);
+
+  console.log(`== voix off de « ${L.titleOf(state)} » : ${chosen.name} (${V.MODEL}), ${plural(todo.length, 'phrase')}`);
+  if (toGenerate.length) {
+    L.updateState(kind, slug, (s) => {
+      s.phase = 'working';
+      L.journal(s, `Génération de la voix off — ${plural(toGenerate.length, 'phrase')}, ${chosen.name}`);
+    });
+  }
+
+  const segments = {};
+  const key = M.apiKey();
+  let failure = null;
+  for (const item of todo) {
+    const say = (what, segment) =>
+      console.log(
+        `   ${what.padEnd(9)} ${item.id.padEnd(18)} ${segment.duration.toFixed(1).padStart(5)} s  ${V.spokenText(item.text).slice(0, 60)}`
+      );
+    if (item.action === 'keep') {
+      segments[item.id] = item.before;
+      say('gardée', item.before);
+      continue;
+    }
+    if (item.action === 'generate' && !failure) {
+      const raw = path.join(L.trackerDir(kind, slug), `voice-${item.id}.raw.mp3`);
+      try {
+        const {audio, alignment} = await V.speak(item.said ?? item.text, chosen.id, {key});
+        fs.mkdirSync(path.dirname(raw), {recursive: true});
+        fs.writeFileSync(raw, audio);
+        const file = V.fileNameOf(item.id, item.hash);
+        const duration = V.normalize(raw, path.join(dir, file));
+        const shown = alignment
+          ? V.shownAlignment(
+              {
+                characters: alignment.characters,
+                starts: alignment.character_start_times_seconds,
+                ends: alignment.character_end_times_seconds,
+              },
+              narration.pronunciations
+            )
+          : null;
+        const cues = shown
+          ? V.cuesOf(V.wordsOf(shown.characters, shown.starts, shown.ends), duration)
+          : V.estimate(item.text).cues;
+        segments[item.id] = {text: item.text, hash: item.hash, duration, file, cues};
+        say('générée', segments[item.id]);
+        continue;
+      } catch (error) {
+        // Une panne ne perd pas ce qui est déjà généré : le reste est estimé, et on le dit.
+        failure = error;
+      } finally {
+        fs.rmSync(raw, {force: true});
+      }
+    }
+    const reuse = item.before && item.before.hash === item.hash && !item.before.file ? item.before : null;
+    segments[item.id] = reuse ?? {text: item.text, hash: item.hash, file: null, ...V.estimate(item.text)};
+    say('estimée', segments[item.id]);
+  }
+
+  const file = V.writeVoice(kind, slug, {
+    model: V.MODEL,
+    voice: {key: narration.voice, name: chosen.name, id: chosen.id},
+    segments,
+  });
+  const all = Object.values(segments);
+  const estimatedCount = all.filter((s) => !s.file).length;
+  const seconds = all.reduce((sum, s) => sum + s.duration, 0);
+  L.updateState(kind, slug, (s) => {
+    s.voice = {
+      key: narration.voice,
+      name: chosen.name,
+      model: V.MODEL,
+      at: L.now(),
+      segments: all.length,
+      estimated: estimatedCount,
+      seconds,
+      lines: narration.segments.map(({id}) => ({
+        id,
+        text: V.spokenText(segments[id].text),
+        duration: segments[id].duration,
+        file: segments[id].file,
+      })),
+    };
+    if (failure) L.journal(s, `La voix off n'a pas pu être générée — ${failure.message.split('\n')[0]}`);
+    else if (toGenerate.length)
+      L.journal(s, `Voix off générée — ${plural(toGenerate.length, 'phrase')}, ${chosen.name}`);
+    else L.note(s, estimatedCount ? `Voix off estimée — ${plural(all.length, 'phrase')}` : 'Voix off à jour');
+  });
+
+  console.log(
+    `\n✓ ${L.rel(file)} — ${seconds.toFixed(1)} s de parole${toGenerate.length && !failure ? `, ${characters} caractères générés` : ''}`
+  );
+  if (estimatedCount) {
+    console.log(
+      `· ${plural(estimatedCount, 'phrase')} estimée${estimatedCount > 1 ? 's' : ''} (sans audio) : le brouillon y sera muet, la finale refusée — relancer sans --estimate`
+    );
+  }
+  console.log(
+    `  le montage lit ces durées : vérifier avec  npm run plan -- ${slug}  (dans ${L.rel(L.socleDir(kind))})`
+  );
+  if (failure) die(`\n✗ la génération s'est arrêtée : ${failure.message}`, 1);
+};
+
 // ---------------------------------------------------------------------------
 // images : les images de contexte, composées sur le montage
 // ---------------------------------------------------------------------------
@@ -1252,7 +1447,7 @@ const images = () => {
     s.phase = s.final ? 'done' : s.drafts.length ? 'review' : 'working';
     L.journal(
       s,
-      `Images de contexte ${n} — ${plural(items.length, 'proposition')} × ${plural(L.IMAGE_FORMAT_KEYS.length, 'format')}${note ? ` — « ${note} »` : ''}`
+      `Images de contexte ${n} — ${plural(items.length, 'proposition')} × ${plural(L.imageFormatsOf(kind).length, 'format')}${note ? ` — « ${note} »` : ''}`
     );
   });
 
@@ -1283,8 +1478,8 @@ const mediaOf = (media, where, state) => {
   if (type === 'video') return {kind: 'video'};
   if (type !== 'image') throw new Error(`${where} : media.kind doit être « video », « image », ou media absent`);
   const format = String(media.format ?? '').trim();
-  if (!L.isImageFormat(format)) {
-    throw new Error(`${where} : format inconnu « ${format} » — ${L.IMAGE_FORMAT_KEYS.join(', ')}`);
+  if (!L.imageFormatsOf(state.kind).includes(format)) {
+    throw new Error(`${where} : format inconnu « ${format} » — ${L.imageFormatsOf(state.kind).join(', ')}`);
   }
   const key = String(media.key ?? '').trim();
   const item = L.latestSet(state.images)?.items.find((i) => i.key === key);
@@ -1306,7 +1501,7 @@ const readPublications = (kind, slug, state) => {
     throw new Error(`${L.rel(file)} n'est pas du JSON valide : ${error.message}`, {cause: error});
   }
   const set = {};
-  for (const channel of L.CHANNEL_KEYS) {
+  for (const channel of L.channelsOf(kind)) {
     const items = raw[channel];
     if (!Array.isArray(items) || !items.length) {
       throw new Error(`${L.rel(file)} : la liste « ${channel} » manque ou est vide`);
@@ -1339,7 +1534,9 @@ const publications = () => {
 
   if (flags.init) {
     if (fs.existsSync(file) && !flags.force) die(`${L.rel(file)} existe déjà — --force pour l'écraser`, 1);
-    const blank = Object.fromEntries(L.CHANNEL_KEYS.map((c) => [c, Array.from({length: 5}, blankPublication)]));
+    const blank = Object.fromEntries(
+      L.channelsOf(kind).map((c) => [c, Array.from({length: L.publicationCountOf(kind)}, blankPublication)])
+    );
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, `${JSON.stringify(blank, null, 2)}\n`);
     console.log(`== le squelette des publications : ${L.rel(file)}`);
@@ -1369,12 +1566,14 @@ const publications = () => {
     if (s.final) s.phase = 'done';
     L.journal(
       s,
-      `Publications ${n} — ${L.CHANNEL_KEYS.map((c) => plural(set[c].length, L.CHANNELS[c].unit)).join(', ')}${note ? ` — « ${note} »` : ''}`
+      `Publications ${n} — ${L.channelsOf(kind)
+        .map((c) => plural(set[c].length, L.CHANNELS[c].unit))
+        .join(', ')}${note ? ` — « ${note} »` : ''}`
     );
   });
 
   console.log(`✓ série ${n} publiée dans la page`);
-  for (const channel of L.CHANNEL_KEYS) {
+  for (const channel of L.channelsOf(kind)) {
     console.log(`   ${L.CHANNELS[channel].label.padEnd(9)} ${plural(set[channel].length, L.CHANNELS[channel].unit)}`);
   }
   console.log(`\n   la page les montre : ${L.pageUrl(kind, slug)}`);
@@ -1393,6 +1592,7 @@ const commands = {
   phase,
   resolve,
   music,
+  voice,
   images,
   publications,
   render,

@@ -87,7 +87,7 @@ ffmpeg -version    # première ligne suffit
 Si le dépôt est déjà cloné, compléter :
 
 ```bash
-ls video-demo/node_modules video-marketing/node_modules   # présents ?
+ls video-demo/node_modules video-marketing/node_modules video-formation/node_modules   # présents ?
 node tools/erp-source.mjs status                          # le miroir de l'ERP existe ?
 ```
 
@@ -181,13 +181,14 @@ l'URL HTTPS font aussi bien — la personne doit avoir accès au dépôt sur Git
 
 ---
 
-## 5. Les dépendances des deux socles
+## 5. Les dépendances des trois socles
 
 Chaque socle a son installation ; il n'y a **rien à installer à la racine**.
 
 ```bash
 cd video-demo         && npm install   # ~310 Mo, quelques secondes
 cd ../video-marketing && npm install   # ~310 Mo
+cd ../video-formation && npm install   # ~310 Mo
 cd ../video-tracker   && npm ci        # quelques Mo : de quoi passer lint et tests
 cd ..
 ```
@@ -268,8 +269,8 @@ Une fois installé, tout part de la racine du dépôt :
 claude          # lancé DEPUIS le dossier du dépôt, sinon les skills ne se chargent pas
 ```
 
-puis `/video-marketing` ou `/video-demo`, qui répondent par un lien vers la page de
-suivi.
+puis `/video-marketing`, `/video-demo` ou `/video-formation`, qui répondent par un lien
+vers la page de suivi.
 
 ---
 

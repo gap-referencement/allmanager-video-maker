@@ -25,6 +25,8 @@ import {MEDIA_HINTS, QUESTIONS} from './questions.mjs';
 
 const PUBLIC = path.join(L.TRACKER_DIR, 'public');
 const BRAND = path.join(L.ROOT, 'video-marketing', 'public', 'brand');
+/** Les genres de vidéo, tels qu'ils apparaissent dans une adresse. */
+const KIND_PATTERN = L.KIND_KEYS.join('|');
 const MAX_JSON = 5 * 1024 * 1024;
 const MAX_UPLOAD = Number(process.env.VIDEO_TRACKER_MAX_UPLOAD ?? 2 * 1024 * 1024 * 1024);
 const VIDEO_HOSTS = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|loom\.com|dailymotion\.com)$/i;
@@ -324,7 +326,11 @@ const ROUTES = {
     notWhileWorking(state, 'vous pourrez modifier le brief');
     const data = await body(ctx);
     if (!data.answers || typeof data.answers !== 'object') throw new HttpError(400, 'answers manquant');
-    const missing = QUESTIONS[kind].filter((q) => q.required && !String(data.answers[q.key] ?? '').trim());
+    // Une liste n'est gardée que par ses lignes remplies : la page en laisse toujours une vide.
+    for (const q of QUESTIONS[kind]) {
+      if (q.type === 'items') data.answers[q.key] = L.itemsOf(data.answers[q.key]);
+    }
+    const missing = QUESTIONS[kind].filter((q) => q.required && L.isBlankAnswer(q, data.answers[q.key]));
     if (missing.length) throw new HttpError(400, `réponse manquante : ${missing.map((q) => q.label).join(', ')}`);
 
     const again = Boolean(state.answeredAt);
@@ -689,7 +695,7 @@ const route = async (req, res) => {
     return file ? serveFile(req, res, file) : fail(res, 404, 'introuvable');
   }
 
-  const files = /^\/files\/(demo|marketing)\/([a-z0-9-]+)\/(out|raw|public)\/(.+)$/.exec(p);
+  const files = new RegExp(`^/files/(${KIND_PATTERN})/([a-z0-9-]+)/(out|raw|public)/(.+)$`).exec(p);
   if (files) {
     const [, kind, slug, area, name] = files;
     const dir = area === 'out' ? L.outDir(kind, slug) : L.areaDir(kind, slug, area);
@@ -697,13 +703,13 @@ const route = async (req, res) => {
     return file ? serveFile(req, res, file, {untrusted: true}) : fail(res, 404, 'introuvable');
   }
 
-  const apiMatch = /^\/api\/(demo|marketing)\/([a-z0-9-]+)\/([a-z]+)(?:\/([a-z0-9]+))?$/.exec(p);
+  const apiMatch = new RegExp(`^/api/(${KIND_PATTERN})/([a-z0-9-]+)/([a-z]+)(?:/([a-z0-9]+))?$`).exec(p);
   if (apiMatch) {
     const [, kind, slug, action, extra] = apiMatch;
     return api(req, res, kind, slug, action, extra, url);
   }
 
-  if (p === '/' || /^\/(demo|marketing)(\/[a-z0-9-]+)?\/?$/.test(p)) {
+  if (p === '/' || new RegExp(`^/(${KIND_PATTERN})(/[a-z0-9-]+)?/?$`).test(p)) {
     return serveFile(req, res, path.join(PUBLIC, 'index.html'));
   }
   return fail(res, 404, 'introuvable');

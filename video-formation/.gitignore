@@ -1,0 +1,16 @@
+# Chaque vidéo vit dans videos/<slug>/ : git ne doit jamais la voir.
+# Seul le dossier lui-même est suivi, pour que le bundler le trouve après un clone.
+/videos/*
+!/videos/.gitkeep
+
+# Remotion ne sert qu'UN seul dossier public/ (c'est la racine de staticFile()) : les
+# médias d'une vidéo sont donc obligés d'y vivre, hors de son dossier. Ils suivent la
+# même règle — invisibles pour git. Ce qui est suivi : le kit (logos, polices, musiques
+# et leurs licences) et les polices de l'ERP, dont tout écran reconstitué a besoin.
+/public/*
+!/public/brand/
+!/public/erp/
+
+# Rendus et références égarés à la racine : ils appartiennent à videos/<slug>/.
+/out/
+/raw/

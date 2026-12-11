@@ -1,12 +1,13 @@
 # allmanager-video-maker — studio vidéo All Manager
 
-Deux socles Remotion et une page de suivi. Ce dépôt **fabrique des vidéos** ; il ne fait
+Trois socles Remotion et une page de suivi. Ce dépôt **fabrique des vidéos** ; il ne fait
 pas partie de l'ERP et n'en modifie jamais le code.
 
 | Dossier            | Ce que c'est                                    | Comment on l'utilise         |
 | ------------------ | ----------------------------------------------- | ---------------------------- |
 | `video-demo/`      | socle des démos produit (musique, encarts)      | skill `/video-demo`          |
 | `video-marketing/` | socle des vidéos promo (charte du site)         | skill `/video-marketing`     |
+| `video-formation/` | socle des vidéos de formation (voix off, sous-titres) | skill `/video-formation` |
 | `video-tracker/`   | la page où l'utilisateur brief, relit, valide   | `node video-tracker/cli.mjs` |
 | `tools/`           | l'accès en lecture seule au code de l'ERP       | `npm run erp:sync`           |
 
@@ -43,6 +44,29 @@ n'exporte pas `MUSIC` et le rendu est muet. Une piste composée n'est jouée que
 la déclare — `render` refuse une finale dont le plan ignore la dernière piste. La clé du
 service est `ELEVENLABS_API_KEY`, dans le `.env` de la racine.
 
+## La voix off — pour les vidéos de formation, générée phrase par phrase
+
+Une vidéo de formation explique **une** fonctionnalité en trois minutes au plus, pour
+YouTube seulement. Ce sont les CSM qui les demandent et les tiennent à jour : le brief est
+une liste de fonctionnalités ou d'écrans, chacun avec sa description, et un choix de voix.
+
+Le texte est écrit d'abord (`videos/<slug>/narration.json`, une phrase par scène) ; la
+voix en sort, et **le montage se cale sur elle** : `plan.ts` lit la durée mesurée de
+chaque phrase dans `voice.json`, jamais un temps en dur. Les sous-titres viennent du même
+appel, datés sur l'audio — on ne les saisit pas.
+
+```bash
+node video-tracker/cli.mjs voice formation <slug> --estimate   # des durées déduites du texte, sans rien générer
+node video-tracker/cli.mjs voice formation <slug>              # la voix → public/<slug>/voice/, voice.json
+```
+
+Corriger une phrase ne régénère que celle-là. Le modèle est Eleven v4 (`eleven_v4`) ; il
+joue les intentions écrites entre crochets, en anglais (`[warm]`, `[cheerful]`). Les deux
+voix du brief sont nommées dans `video-tracker/voice.mjs`. La clé est la même que pour la
+musique, et doit avoir l'accès « Text to Speech ». Une phrase encore estimée rend un
+brouillon muet à cet endroit ; `render` refuse la finale. Chaque rendu sort avec son
+`.srt`. Ni avatar ni voix clonée : c'est hors périmètre.
+
 ## Ce qui sort avec la vidéo — les images et les publications
 
 Une vidéo ne part jamais seule. **Trois images de contexte**, composées sur le même
@@ -66,6 +90,9 @@ images, chacun disant quel média il emporte.
 node video-tracker/cli.mjs publications <kind> <slug> --init   # le squelette → videos/<slug>/publications.json
 node video-tracker/cli.mjs publications <kind> <slug>          # le valide et le publie dans la page
 ```
+
+Une vidéo de formation ne sort que sur YouTube : trois propositions de miniature
+(1280 × 720) et un contenu YouTube, rien pour LinkedIn.
 
 On n'invente jamais un fait qu'on n'a pas — un témoignage, un chiffre, un lien : on laisse
 `[UN CROCHET EN MAJUSCULES]` que l'utilisateur remplira.
@@ -91,6 +118,6 @@ Le socle documente son **intention** en docblocks français, comme le reste de
 brique promet, pas ce qu'elle fait ligne à ligne. Pas de commentaire qui redit le code,
 pas de bannière de section, pas de code commenté.
 
-Chaque projet a son `npm run lint` (eslint + prettier), son `npm run typecheck` et,
-pour `video-marketing/` et `video-tracker/`, son `npm test` — les passer avant de dire
+Chaque projet a son `npm run lint` (eslint + prettier), son `npm run typecheck` (les
+trois socles) et, pour `video-marketing/` et `video-tracker/`, son `npm test` — les passer avant de dire
 qu'une modification du socle est finie.

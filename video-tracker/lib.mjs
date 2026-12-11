@@ -3,7 +3,7 @@
  * état, sa progression, son journal d'événements.
  *
  * Le suivi d'une vidéo vit AVEC la vidéo, hors git : `videos/<slug>/tracker/` dans le
- * socle concerné (`video-demo/` ou `video-marketing/`).
+ * socle concerné (`video-demo/`, `video-marketing/` ou `video-formation/`).
  *   state.json     l'état de la page — brief, médias, brouillons, commentaires, phase
  *   events.jsonl   une ligne par action de l'utilisateur qui réclame Claude — ce que
  *                  `cli.mjs events` suit et que le Monitor de Claude Code reçoit
@@ -182,6 +182,7 @@ export const newState = (kind, slug) => ({
   final: null,
   comments: [],
   music: newMusic(),
+  voice: null,
   images: newImages(),
   publications: newPublications(),
   pending: {answers: false, comments: false, final: false, music: false, images: false, publications: false},
@@ -212,6 +213,7 @@ export const normalizeState = (raw, kind, slug) => {
     comments: asArray(raw.comments),
     final: raw.final && typeof raw.final === 'object' ? raw.final : null,
     music: {...newMusic(), ...(raw.music ?? {}), tracks: asArray(raw.music?.tracks)},
+    voice: raw.voice && typeof raw.voice === 'object' ? raw.voice : null,
     images: {...newImages(), ...(raw.images ?? {}), sets: asArray(raw.images?.sets)},
     publications: {...newPublications(), ...(raw.publications ?? {}), sets: asArray(raw.publications?.sets)},
     pending: {

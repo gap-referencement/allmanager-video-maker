@@ -1,0 +1,115 @@
+{
+  "model": "eleven_v4",
+  "voice": {
+    "key": "female",
+    "name": "Rachel",
+    "id": "or4EV8aZq78KWcXw48wd"
+  },
+  "segments": {
+    "intro": {
+      "text": "[warm] Bonjour ! On va vérifier les produits d’une commande, puis valider son contrôle.",
+      "hash": "48a47823",
+      "file": null,
+      "duration": 5.63,
+      "cues": [
+        {
+          "from": 0,
+          "to": 5.63,
+          "lines": [
+            "Bonjour ! On va vérifier les produits",
+            "d’une commande, puis valider son contrôle."
+          ]
+        }
+      ]
+    },
+    "ecran": {
+      "text": "Avant de valider, un coup d’œil suffit. Les produits de la commande sont listés au centre.",
+      "hash": "6b52884a",
+      "file": null,
+      "duration": 6.3,
+      "cues": [
+        {
+          "from": 0,
+          "to": 2.667,
+          "lines": [
+            "Avant de valider, un coup d’œil suffit."
+          ]
+        },
+        {
+          "from": 2.667,
+          "to": 6.3,
+          "lines": [
+            "Les produits de la commande",
+            "sont listés au centre."
+          ]
+        }
+      ]
+    },
+    "valider": {
+      "text": "Tout est bon ? On valide en un clic. On clique sur « Valider le contrôle ».",
+      "hash": "35876a6d",
+      "file": null,
+      "duration": 5.3,
+      "cues": [
+        {
+          "from": 0,
+          "to": 2.467,
+          "lines": [
+            "Tout est bon ? On valide en un clic."
+          ]
+        },
+        {
+          "from": 2.467,
+          "to": 5.3,
+          "lines": [
+            "On clique sur « Valider le contrôle »."
+          ]
+        }
+      ]
+    },
+    "recap": {
+      "text": "Le récapitulatif apparaît : rien à ressaisir. La commande est prête pour la signature.",
+      "hash": "f5d889ca",
+      "file": null,
+      "duration": 6.03,
+      "cues": [
+        {
+          "from": 0,
+          "to": 3.065,
+          "lines": [
+            "Le récapitulatif apparaît : rien à ressaisir."
+          ]
+        },
+        {
+          "from": 3.065,
+          "to": 6.03,
+          "lines": [
+            "La commande est prête pour la signature."
+          ]
+        }
+      ]
+    },
+    "outro": {
+      "text": "[cheerful] Voilà pour le contrôle. La suite, c’est la prochaine vidéo.",
+      "hash": "98b0327a",
+      "file": null,
+      "duration": 4.23,
+      "cues": [
+        {
+          "from": 0,
+          "to": 1.599,
+          "lines": [
+            "Voilà pour le contrôle."
+          ]
+        },
+        {
+          "from": 1.599,
+          "to": 4.23,
+          "lines": [
+            "La suite, c’est la prochaine vidéo."
+          ]
+        }
+      ]
+    }
+  }
+}

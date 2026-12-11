@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "La page de suivi des vidéos All Manager (démo et marketing) : brief, brouillons, commentaires, finale — pilotée par Claude Code. Aucune dépendance à l'exécution.",
+  "description": "La page de suivi des vidéos All Manager (démo, marketing et formation) : brief, brouillons, commentaires, finale — pilotée par Claude Code. Aucune dépendance à l'exécution.",
   "scripts": {
     "start": "node server.mjs",
     "stop": "node cli.mjs stop",

@@ -1,0 +1,35 @@
+{
+  "voice": "female",
+  "segments": [
+    {
+      "id": "intro",
+      "title": "Ouverture",
+      "lines": ["[warm] Bonjour ! On va vérifier les produits d’une commande, puis valider son contrôle."],
+      "note": ["Carte-titre", "Le sujet de la vidéo."]
+    },
+    {
+      "id": "ecran",
+      "title": "La commande",
+      "lines": ["Avant de valider, un coup d’œil suffit.", "Les produits de la commande sont listés au centre."],
+      "note": ["Focus", "La liste des produits."]
+    },
+    {
+      "id": "valider",
+      "title": "Valider le contrôle",
+      "lines": ["Tout est bon ? On valide en un clic.", "On clique sur « Valider le contrôle »."],
+      "note": ["Curseur", "Cliquer « Valider le contrôle »."]
+    },
+    {
+      "id": "recap",
+      "title": "Le récapitulatif",
+      "lines": ["Le récapitulatif apparaît : rien à ressaisir.", "La commande est prête pour la signature."],
+      "note": ["Focus", "Le récapitulatif du contrôle."]
+    },
+    {
+      "id": "outro",
+      "title": "Clôture",
+      "lines": ["[cheerful] Voilà pour le contrôle.", "La suite, c’est la prochaine vidéo."],
+      "note": ["Carte de fin", "Ce qu’il faut retenir."]
+    }
+  ]
+}

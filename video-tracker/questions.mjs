@@ -8,11 +8,12 @@
  * demandé.
  *
  *   key          la clé dans state.answers
- *   type         text | textarea | radio | checkbox
+ *   type         text | textarea | radio | checkbox | items (une liste de lignes nom + description)
  *   required     bloque l'envoi tant qu'elle est vide
  *   placeholder  un vrai exemple, pas une consigne
  *   options      pour un radio : {value, label, hint}
  *   box          pour une case à cocher : ce qui est écrit à côté d'elle
+ *   item         pour une liste : les libellés et exemples des deux champs d'une ligne
  */
 
 const PUBLISH = {
@@ -48,6 +49,23 @@ const NOTES = {
   type: 'textarea',
   rows: 3,
   placeholder: "Ne pas montrer les tarifs.\nOn aime bien le style de la vidéo dont j'ai mis le lien.",
+};
+
+/**
+ * La voix off d'une formation : un simple choix entre deux. Laquelle se cache derrière
+ * chacun est décidé dans `voice.mjs` (`VOICES`), pas ici — on la change sans toucher au
+ * formulaire.
+ */
+const VOICE = {
+  key: 'voice',
+  label: 'La voix off',
+  type: 'radio',
+  required: true,
+  default: 'female',
+  options: [
+    {value: 'female', label: 'Voix féminine', hint: 'Rachel — claire et posée.'},
+    {value: 'male', label: 'Voix masculine', hint: 'Léo — rassurante et dynamique.'},
+  ],
 };
 
 export const QUESTIONS = {
@@ -100,6 +118,38 @@ export const QUESTIONS = {
   ],
 };
 
+/**
+ * Le brief d'une formation tient en une liste : ce qu'il faut montrer, dans l'ordre, et
+ * ce qu'il faut en dire. Pas de format ni de musique à choisir — ces vidéos sortent sur
+ * YouTube, en paysage, et se suivent à la voix.
+ */
+QUESTIONS.formation = [
+  {
+    key: 'subject',
+    label: 'Quel est le sujet de la vidéo ?',
+    hint: 'La fonctionnalité expliquée, en quelques mots. Une vidéo, une fonctionnalité : 3 minutes au plus.',
+    type: 'text',
+    required: true,
+    placeholder: 'Créer une proposition commerciale',
+  },
+  {
+    key: 'items',
+    label: 'Les fonctionnalités ou écrans à montrer',
+    hint: 'Dans l’ordre de la vidéo. Pour chacun : son nom, puis ce qu’on y fait et ce qu’il faut en dire.',
+    type: 'items',
+    required: true,
+    item: {
+      name: 'Fonctionnalité ou écran',
+      namePlaceholder: 'La liste des propositions',
+      description: 'Ce qu’on y montre, ce qu’il faut en dire',
+      descriptionPlaceholder: 'On filtre par statut, puis on clique sur « Nouvelle proposition ».',
+      add: 'Ajouter une fonctionnalité ou un écran',
+    },
+  },
+  VOICE,
+  NOTES,
+];
+
 /** Ce qu'on attend comme médias, et ce qu'en fait Claude. */
 export const MEDIA_HINTS = {
   marketing: {
@@ -107,6 +157,12 @@ export const MEDIA_HINTS = {
       "Tout ce qui peut aider : des captures des écrans dont vous parlez, une vidéo dont vous aimez le style, les logos et photos à faire apparaître. Rien n'est monté tel quel — les écrans sont redessinés.",
     reference: "Captures d'écran, vidéo, lien YouTube d'une vidéo dont vous aimez le style.",
     asset: 'Logos partenaires, mascotte, photos, vidéos de chantier — ils apparaîtront dans la vidéo.',
+  },
+  formation: {
+    intro:
+      "Facultatif : une capture de chaque écran, ou une vidéo où vous faites la manipulation, aide à ne rien oublier. Rien n'est monté tel quel — les écrans sont reconstitués d'après l'ERP d'aujourd'hui.",
+    reference: "Captures d'écran, vidéo de la manipulation, l'ancienne vidéo de formation à remplacer.",
+    asset: 'Rare pour une formation : un logo ou une image qui doit apparaître dans la vidéo.',
   },
   demo: {
     intro:
